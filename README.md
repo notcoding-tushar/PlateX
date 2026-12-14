@@ -4,7 +4,7 @@
 
 **PlateX is a browser-based pavement analysis workbench for civil engineers, researchers and students.** It brings higher-order plate finite-element analysis, layered-elastic pavement modelling and IRC-oriented load preparation into one interactive workflow.
 
-**[Launch the live app ](https://aka-pavex.streamlit.app/)** � [How it works](#how-it-works) � [Run locally](#run-locally) � [Validation](#validation-and-engineering-scope)
+**[Launch the live app](https://aka-pavex.streamlit.app/)** | [How it works](#how-it-works) | [Run locally](#run-locally-from-the-development-workspace) | [Validation](#validation-and-engineering-scope)
 
 ![PlateX concept: pavement analysis from the office to the field](docs/images/platex-field.svg)
 
@@ -46,7 +46,13 @@ The finite plate and layered-elastic engines represent different physical proble
 
 ## Validation and engineering scope
 
-The PlateX development workspace includes comparisons against published plate benchmark cases and tests for the numerical implementation. In one documented three-layer, single-wheel comparison with printed IITPAVE results, five selected layered-elastic responses differed by approximately **0.105-0.156%**. This is evidence for that case only, not an overall accuracy guarantee. The development workspace contains the benchmark and IITPAVE comparison reports.
+### Comparison with IITPAVE
+
+PlateX's layered-elastic engine produced results closely matching IITPAVE in a documented three-layer, single-wheel comparison. IITPAVE is a pavement analysis program included with [IRC:37-2018](https://law.resource.org/pub/in/bis/irc/irc.gov.in.037.2019.pdf) for analysing linear-elastic layered pavements.
+
+For the same documented inputs, five selected stress, displacement and strain results differed from the printed IITPAVE values by approximately **0.105-0.156%**. This comparison applies to that case and those outputs; it does not establish identical results for every pavement or validate the separate HOSNT12 finite-plate model against IITPAVE. The development workspace contains the detailed benchmark and comparison reports.
+
+PlateX also includes comparisons against published plate benchmark cases and tests for the numerical implementation.
 
 Some cases remain outside selected tolerances, and independent thermal-only and rigid-slab benchmarks remain outstanding. Check units, inputs, mesh convergence and applicability to the problem; independently verify results before use in design or construction. The software is a research and engineering exploration tool and does not certify code compliance or replace a qualified engineer's review.
 
@@ -86,5 +92,5 @@ Web-based FEA is an active field. [Vibe-FEM](https://vibe-fem.com/) offers brows
 
 ---
 
-**[Open PlateX ](https://aka-pavex.streamlit.app/)**
+**[Open PlateX](https://aka-pavex.streamlit.app/)**
 
