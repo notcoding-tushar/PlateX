@@ -340,4 +340,5 @@ The thermal strain term nearly cancels the total-strain contribution to the top-
 ## 2026-12-15 - PlateX v0.2.0 release
 
 - Prepared the native Streamlit workbench, bundled React interface and solver updates for publication from `codex/streamlit-migration`. Ignored local Windows and package-manager metadata.
-- Reran `pytest -v`. All 84 tests passed with one Starlette TestClient deprecation warning. Hosted verification follows the push.
+- Reran `pytest -v`. All 84 tests passed with one Starlette TestClient deprecation warning.
+- Published `v0.2.0` at `bfed82e` and pushed the existing `phase-1-complete` tag. Rebooted Streamlit with approval after the prior build remained live. Verified the new Interactive analysis interface and ran the hosted 4x4 plate example using E = 30 GPa and nu = 0.2. It reported 0.00162905 mm centre displacement and rendered the interactive surface plot.
