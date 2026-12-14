@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="205" viewBox="0 0 1200 205" role="img" aria-label="Define section, choose model, apply loads, inspect response">
+<rect width="1200" height="205" rx="18" fill="#eef6f7"/>
+<g font-family="Arial,sans-serif"><g fill="#fff" stroke="#c8dedf" stroke-width="2"><rect x="25" y="28" width="260" height="145" rx="14"/><rect x="320" y="28" width="260" height="145" rx="14"/><rect x="615" y="28" width="260" height="145" rx="14"/><rect x="910" y="28" width="260" height="145" rx="14"/></g>
+<g fill="#087e7e" font-size="16" font-weight="bold"><text x="45" y="62">01 � DEFINE</text><text x="340" y="62">02 � SELECT</text><text x="635" y="62">03 � LOAD</text><text x="930" y="62">04 � INSPECT</text></g>
+<g fill="#17384a" font-size="19" font-weight="bold"><text x="45" y="101">Pavement section</text><text x="340" y="101">Analysis model</text><text x="635" y="101">Loading conditions</text><text x="930" y="101">Response</text></g>
+<g fill="#57727c" font-size="14"><text x="45" y="132">Layers and properties</text><text x="340" y="132">Plate or layered elastic</text><text x="635" y="132">Pressure and contacts</text><text x="930" y="132">Plots and point results</text></g></g></svg>
+
