@@ -6,7 +6,7 @@
 
 **[Launch the live app](https://aka-pavex.streamlit.app/)** | [How it works](#how-it-works) | [Run locally](#run-locally-from-the-development-workspace) | [Validation](#validation-and-engineering-scope)
 
-![PlateX concept: pavement analysis from the office to the field](docs/images/platex-field.svg)
+![PlateX concept: pavement analysis from the office to the field](docs/images/platex-field-v2.svg)
 
 *Concept illustration; not an application screenshot.*
 
@@ -31,7 +31,7 @@ The finite plate and layered-elastic engines represent different physical proble
 
 ## How it works
 
-![PlateX analysis workflow](docs/images/analysis-workflow.svg)
+![PlateX analysis workflow](docs/images/analysis-workflow-v2.svg)
 
 1. **Define the section:** enter geometry, material properties, layers and supports.
 2. **Choose the analysis:** use a finite plate or the separate IRC:37 layered-elastic workflow.
