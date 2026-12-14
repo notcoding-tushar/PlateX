@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="370" viewBox="0 0 1200 370" role="img" aria-label="Concept illustration of pavement analysis on a phone">
 <defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#091a32"/><stop offset="1" stop-color="#164762"/></linearGradient></defs>
 <rect width="1200" height="370" rx="24" fill="url(#bg)"/>
-<text x="65" y="92" fill="#69e0d0" font-family="Arial,sans-serif" font-size="19" font-weight="bold" letter-spacing="3">PLATEX � PAVEMENT ANALYSIS</text>
+<text x="65" y="92" fill="#69e0d0" font-family="Arial,sans-serif" font-size="19" font-weight="bold" letter-spacing="3">PLATEX - PAVEMENT ANALYSIS</text>
 <text x="65" y="155" fill="white" font-family="Arial,sans-serif" font-size="42" font-weight="bold">Engineering insight,</text>
 <text x="65" y="209" fill="white" font-family="Arial,sans-serif" font-size="42" font-weight="bold">closer to the site.</text>
 <text x="65" y="258" fill="#b9d7e1" font-family="Arial,sans-serif" font-size="20">Explore pavement response from a browser.</text>
