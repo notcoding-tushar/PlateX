@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="370" viewBox="0 0 1200 370" role="img" aria-label="Concept illustration of pavement analysis on a phone">
+<defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#091a32"/><stop offset="1" stop-color="#164762"/></linearGradient></defs>
+<rect width="1200" height="370" rx="24" fill="url(#bg)"/>
+<text x="65" y="92" fill="#69e0d0" font-family="Arial,sans-serif" font-size="19" font-weight="bold" letter-spacing="3">PLATEX - PAVEMENT ANALYSIS</text>
+<text x="65" y="155" fill="white" font-family="Arial,sans-serif" font-size="42" font-weight="bold">Engineering insight,</text>
+<text x="65" y="209" fill="white" font-family="Arial,sans-serif" font-size="42" font-weight="bold">closer to the site.</text>
+<text x="65" y="258" fill="#b9d7e1" font-family="Arial,sans-serif" font-size="20">Explore pavement response from a browser.</text>
+<path d="M718 275 L1022 275 L1103 314 L766 314 Z" fill="#e79a55"/><path d="M766 314 L1103 314 L1103 329 L766 329Z" fill="#b2674c"/><path d="M718 275 L1022 275 L1103 314 L766 314 Z" fill="none" stroke="#ffd1a0" stroke-width="2"/>
+<rect x="828" y="36" width="162" height="236" rx="24" fill="#071524" stroke="#9bcbd4" stroke-width="3"/><rect x="840" y="55" width="138" height="196" rx="10" fill="#e9f4f5"/><rect x="881" y="43" width="56" height="5" rx="3" fill="#9bcbd4"/>
+<text x="853" y="80" fill="#173b51" font-family="Arial,sans-serif" font-size="13" font-weight="bold">PLATEX</text><text x="853" y="98" fill="#4f6b76" font-family="Arial,sans-serif" font-size="9">PAVEMENT RESPONSE</text>
+<rect x="851" y="111" width="116" height="113" rx="6" fill="#d1e7e8"/><path d="M858 192 C878 150 889 185 906 164 S939 140 960 155" fill="none" stroke="#0a8c89" stroke-width="4"/><path d="M859 202 H960" stroke="#80b2b5"/><circle cx="909" cy="260" r="4" fill="#9bcbd4"/>
+</svg>
+
