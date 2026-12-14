@@ -110,7 +110,19 @@ provenance. FastAPI exposes this workflow through
 
 ## Streamlit entry point
 
-From the repository root install `pip install -r requirements.txt` and run `streamlit run app.py`. The default analysis workbench uses the same React components and styles as the standalone frontend. The Streamlit component forwards workbench requests to the existing FastAPI routes in process. Each session tracks its latest response. The sidebar also offers the native structured forms and advanced JSON inputs.
+From the repository root install `pip install -r requirements.txt` and run `streamlit run app.py`. Native Streamlit analysis opens by default. It calls the solver directly and uses Plotly for response fields, through-depth sampling, wheel position envelopes and verification plots. The optional React workbench uses an origin-checked component and a cached in-process ASGI client. Each session retains its own last response.
+
+### Coordinate and output conventions
+
+Both engines take depth and displacement as positive downward. For a finite plate, `z = depth - h/2`. The historical keys `h_bottom` and `h_top` are the lower and upper **numeric** coordinates of the ply. Select `above` for the shallower material and `below` for the deeper material at a shared interface. Existing inputs that encoded the surface at positive z must be reflected and their bounds swapped. IRC:58 supplies top minus bottom, so a linear profile uses `T2 = -delta_T`. The raw Zidi coefficient convention is unchanged. Omitting `moisture_distribution` retains the legacy thermal distribution.
+
+The three fixed stress readings retain their benchmark locations. Extrema use nine samples per element at each ply face and midplane. Maps average shared locations. The sampled fields do not bound unresolved local peaks. IRC:37 custom stacks use `layers` ending in a half-space with null thickness. Catalogue fields are optional in this mode.
+
+### Sweep and request limits
+
+Both sweep routes now return `{coordinates, elements, results, w_m}`. Use `w_m[i]` with the shared mesh and `results[i]`. Single solves retain the original field structure. Plate meshes allow 80 elements per direction and 1,600 overall. Plate requests allow 20 plies, 128 queries, 128 patches and 50 sweep positions. A single solve or sweep can cover up to 12,000 patch bounding-box overlaps. Sweeps also allow 40,000 element visits in total. Adaptive Hankel integration has a separate limit weighted by matrix size.
+
+The HTTP service caps request bodies at 1 MiB and expensive work at 30 starts per minute and two concurrent jobs per process. Responses time out after 120 seconds. Active native calls keep their slot until completion. The tunnel launcher sets a per-run password for the whole site. Direct Streamlit calls bypass HTTP middleware and still use solver limits. Use host-level quotas for public deployments.
 
 The deployable frontend assets live in `streamlit_workbench/`. After changing the React source, run `npm ci` and `npm run build:streamlit` in `frontend/` and include the rebuilt assets with the source. A Python-only Streamlit host can then serve the workbench directly.
 

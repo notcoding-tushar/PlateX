@@ -1,7 +1,8 @@
 // A Streamlit component reruns Python for each submitted value. Serialize requests
 // so parallel previews and checks each receive their own matching reply.
+const parentOrigin = window.location.origin;
 const send = (type: string, fields: Record<string, unknown>) =>
-  window.parent.postMessage({ isStreamlitMessage: true, type, ...fields }, "*");
+  window.parent.postMessage({ isStreamlitMessage: true, type, ...fields }, parentOrigin);
 
 let tail = Promise.resolve();
 let nextId = 0;
@@ -31,7 +32,7 @@ export function componentRequest<T>(path: string, body?: unknown): Promise<T> {
 export function initializeComponent(mount: () => void) {
   let mounted = false;
   window.addEventListener("message", event => {
-    if (event.source !== window.parent || event.data?.type !== "streamlit:render") return;
+    if (event.origin !== parentOrigin || event.source !== window.parent || event.data?.type !== "streamlit:render") return;
     if (!mounted) {
       mounted = true;
       mount();

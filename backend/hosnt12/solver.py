@@ -15,7 +15,15 @@ from .loads import assemble_rhs
 from .materials import compute_stiffness_and_environment_resultants, reference_flexural_rigidity
 from .mesh import MeshData, build_mesh
 from .postprocess import sample_response
-from .schemas import AnalysisConfig, AnalysisResult, ContactPatch, DeflectionField, LayerProperty, VehicleLoad
+from .schemas import (
+    AnalysisConfig,
+    AnalysisResult,
+    ContactPatch,
+    DeflectionField,
+    LayerProperty,
+    SweepResponse,
+    VehicleLoad,
+)
 
 
 @dataclass
@@ -51,10 +59,14 @@ def assemble_system(config: AnalysisConfig) -> AssembledSystem:
     gp2, gw2 = np.polynomial.legendre.leggauss(2)
 
     ndof = coords.shape[0] * DOF
-    rows, cols, vals = [], [], []
+    # Allocate COO arrays once, retaining the archived insertion order.
+    size = (len(elements), (8 * DOF)**2)
+    rows = np.empty(size, dtype=np.int32)
+    cols = np.empty_like(rows)
+    vals = np.empty(size)
     local_w_dofs = np.arange(8) * DOF + W
 
-    for el in elements:
+    for i, el in enumerate(elements):
         ce = coords[el]
         edofs = (el[:, None] * DOF + np.arange(DOF)).reshape(-1)
         Ke = np.zeros((8 * DOF, 8 * DOF), dtype=float)
@@ -75,12 +87,11 @@ def assemble_system(config: AnalysisConfig) -> AssembledSystem:
                 Ke += (Bs.T @ Ds @ Bs) * (wx * wy * detJ)
 
         rr, cc = np.meshgrid(edofs, edofs, indexing="ij")
-        rows.append(rr.ravel())
-        cols.append(cc.ravel())
-        vals.append(Ke.ravel())
+        rows[i], cols[i], vals[i] = rr.ravel(), cc.ravel(), Ke.ravel()
     K = coo_matrix(
-        (np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols))), shape=(ndof, ndof)
+        (vals.ravel(), (rows.ravel(), cols.ravel())), shape=(ndof, ndof)
     ).tocsr()
+    del rows, cols, vals
     K.sum_duplicates()
 
     tol = max(a, b, 1.0) * 1e-9
@@ -148,6 +159,7 @@ def _solve_case(config, system, factor, start, include_field=False):
     uf[system.free] = factor.solve(rhs[system.free], trans="T")
     if not np.all(np.isfinite(uf)):
         raise RuntimeError("Non-finite solution; reduced stiffness matrix may be singular.")
+    samples = sample_response(config, mesh, system.layers, uf, system.rigidity[0])
     result = AnalysisResult(
         mesh=f"{config.m}x{config.n}",
         m=config.m,
@@ -162,7 +174,7 @@ def _solve_case(config, system, factor, start, include_field=False):
         stiffness_info=system.diagnostics,
         solver_warnings=_load_warnings(config, system.layers),
         time_s=time.perf_counter() - start,
-        **sample_response(config, mesh, system.layers, uf, system.rigidity[0]),
+        **samples,
     )
     if include_field:
         result.field = DeflectionField(
@@ -188,6 +200,7 @@ _LOAD_FIELDS = {
     "nonlocal_parameter",
     "load_case",
     "thermal_distribution",
+    "moisture_distribution",
     "alpha",
     "beta",
     "t_coeffs",
@@ -201,21 +214,32 @@ def solve_sweep(
     load_cases: Sequence[AnalysisConfig | VehicleLoad],
     *,
     include_field: bool = False,
-) -> list[AnalysisResult]:
-    """Solve each full config or vehicle placement on the same mesh, material and supports."""
-    if not load_cases:
-        return []
+) -> list[AnalysisResult] | SweepResponse:
+    """Reuse stiffness and return one shared mesh when nodal fields are requested."""
+    if not 1 <= len(load_cases) <= 50:
+        raise ValueError("Supply 1 to 50 sweep cases.")
     base_stiffness = base_config.model_dump(exclude=_LOAD_FIELDS)
-    system = assemble_system(base_config)
-    factor = _factor_for_solve(system)
-    results = []
+    cases = []
     for case in load_cases:
         if isinstance(case, VehicleLoad):
+            case.validate_nodes(base_config.node_count)
             case = base_config.model_copy(update={"vehicle_load": case})
         elif case.model_dump(exclude=_LOAD_FIELDS) != base_stiffness:
             raise ValueError("Sweep cases must share geometry, material, boundary conditions and foundation.")
-        result, _ = _solve_case(case, system, factor, time.perf_counter(), include_field)
+        cases.append(case)
+    if sum(c.contact_work() for c in cases) > 12_000 or sum(c.m * c.n for c in cases) > 40_000:
+        raise ValueError("Sweep work limit exceeded. Reduce mesh, positions or patches.")
+    system = assemble_system(base_config)
+    factor = _factor_for_solve(system)
+    results, fields = [], []
+    for case in cases:
+        result, uf = _solve_case(case, system, factor, time.perf_counter())
         results.append(result)
+        if include_field:
+            fields.append(uf[W::DOF].tolist())
+    if include_field:
+        return SweepResponse(coordinates=system.mesh.coords.tolist(), elements=system.mesh.elements.tolist(),
+                             results=results, w_m=fields)
     return results
 
 

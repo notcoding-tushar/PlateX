@@ -109,14 +109,14 @@ export function Setup({
         )}
         {custom && layers && <>
           <Select label="Number of layers" value={String(layers.length)} set={v => resizeStack(Number(v))}
-            items={Array.from({length: Math.max(10, layers.length + 1)}, (_, i) => [String(i+1), String(i+1)])} />
+            items={Array.from({length: 20}, (_, i) => [String(i+1), String(i+1)])} />
           {!!c.query_points?.length && <p className="meta">Changing the stack geometry clears the imported section’s evaluation points.</p>}
-          <p className="meta">Layers run from bottom to top. Increasing the count divides the top layer. Reducing it extends the highest retained material to the surface.</p>
+          <p className="meta">Layers run from the surface (−h/2) down to the bottom (+h/2). Changing the count splits or extends the deepest retained layer.</p>
           {layers.map((layer, i) => {
             const field = (key: keyof Layer, label: string, scale = 1) => <Num label={label}
               value={layer[key] / scale} set={v => update({ layers: c.layers!.map((old, j) => j === i ? { ...old, [key]: v * scale } : old) })} />;
             return <div className="patchForm" key={i}>
-              <strong>Layer {i + 1} · bottom to top</strong>
+              <strong>Layer {i + 1} · surface to bottom</strong>
               <label>Thickness (m)
                 <input type="number" step="any" min="0" required
                   key={String(layer.h_top-layer.h_bottom)}
@@ -169,7 +169,7 @@ export function Setup({
       <Section title="Thermal & moisture">
         <p className="meta">Enter the mean temperature change and the difference between the top and bottom of the section.</p>
         <Select
-          label="In-plane distribution"
+          label="Temperature distribution"
           value={c.thermal_distribution}
           set={(v) =>
             update({
@@ -181,6 +181,9 @@ export function Setup({
             ["uniform", "Uniform"],
           ]}
         />
+        <Select label="Moisture distribution" value={c.moisture_distribution ?? c.thermal_distribution}
+          set={v => update({ moisture_distribution: v as Config["thermal_distribution"] })}
+          items={[["sinusoidal", "Sinusoidal"], ["uniform", "Uniform"]]} />
         {c.material_mode === "isotropic" && (
           <div className="two">
             {num("alpha", "Thermal α (1/K)")}
@@ -190,14 +193,31 @@ export function Setup({
         <div className="two">
           <Num label="Mean temperature change (K)" value={c.t_coeffs?.[0] ?? 0}
             set={v => update({t_coeffs: [v, c.t_coeffs?.[1] ?? 0, c.t_coeffs?.[2] ?? 0]})} />
-          <Num label="Top − bottom temperature (K)" value={c.t_coeffs?.[1] ?? 0}
-            set={v => update({t_coeffs: [c.t_coeffs?.[0] ?? 0, v, c.t_coeffs?.[2] ?? 0]})} />
+          <Num label="Top − bottom temperature (K)" value={-(c.t_coeffs?.[1] ?? 0) - 2*(c.t_coeffs?.[2] ?? 0)/Math.PI}
+            set={v => update({t_coeffs: [c.t_coeffs?.[0] ?? 0, -v - 2*(c.t_coeffs?.[2] ?? 0)/Math.PI, c.t_coeffs?.[2] ?? 0]})} />
         </div>
         <details><summary>Advanced thermal and moisture profile</summary>
           <p className="meta">T(z) = T1 + (z/h) T2 + sin(πz/h) T3 / π. Moisture uses the same profile.</p>
           {coeff("t_coeffs", "T")}
           {coeff("c_coeffs", "C")}
         </details>
+      </Section>
+      <Section title="Stress queries">
+        <p className="meta">z increases downward. Above selects the shallower ply at an interface.</p>
+        {(c.query_points ?? []).map((p, i, points) => {
+          const put = (changes: Partial<typeof p>) => update({ query_points: points.map((q, j) =>
+            i === j ? { ...p, ...changes } : q) });
+          return <div className="patchForm" key={i}><strong>{p.label}</strong>
+            <div className="three">{(["x_m", "y_m", "z_m"] as const).map(k =>
+              <Num key={k} label={k[0] + " (m)"} value={p[k]} set={v => put({[k]: v})} />)}</div>
+            <Select label="Interface side" value={p.layer_side} set={v => put({layer_side: v as typeof p.layer_side})}
+              items={[["auto", "Automatic"], ["above", "Above"], ["below", "Below"]]} />
+            <Button onClick={() => update({query_points: points.filter((_, j) => j !== i)})}>Remove</Button>
+          </div>;
+        })}
+        <Button disabled={(c.query_points?.length ?? 0) >= 128} onClick={() =>
+          update({query_points: [...(c.query_points ?? []), {label: "Point " + ((c.query_points?.length ?? 0)+1),
+            x_m: c.a/2, y_m: c.b/2, z_m: c.h/2, layer_side: "auto"}]})}>Add query</Button>
       </Section>
       <Section title="Elastic foundation">
         <Select

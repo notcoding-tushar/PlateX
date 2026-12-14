@@ -20,6 +20,7 @@ from hosnt12.schemas import (
     IRCSweepRequest,
     LayeredElasticRequest,
     LayeredElasticResult,
+    SweepResponse,
 )
 from hosnt12.solver import solve_hosnt12
 
@@ -95,5 +96,5 @@ def solve(body: IRCPrepared) -> AnalysisResult:
 
 
 @router.post("/sweep")
-def sweep(body: IRCSweepRequest) -> list[AnalysisResult]:
+def sweep(body: IRCSweepRequest) -> SweepResponse:
     return adapters.solve_placements(body.base_config, body.placements)

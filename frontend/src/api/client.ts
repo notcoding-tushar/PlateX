@@ -21,6 +21,10 @@ export interface Layer {
   alpha1: number; alpha2: number; alpha3: number;
   beta1: number; beta2: number; beta3: number;
 }
+export interface Query {
+  label: string; x_m: number; y_m: number; z_m: number;
+  layer_side: "auto" | "above" | "below";
+}
 export interface Config {
   a: number;
   b: number;
@@ -36,12 +40,13 @@ export interface Config {
   alpha: number;
   beta: number;
   thermal_distribution: "sinusoidal" | "uniform";
+  moisture_distribution?: "sinusoidal" | "uniform" | null;
   t_coeffs: number[] | null;
   c_coeffs: number[] | null;
   foundation: Partial<Record<"K0" | "J0" | "Kw" | "Kp" | "Kp_y", number | null>>;
   vehicle_load: Vehicle;
   layers?: Layer[] | null;
-  query_points?: unknown[];
+  query_points?: Query[];
 }
 export const initial: Config = {
   a: 1,
@@ -60,15 +65,21 @@ export const initial: Config = {
   t_coeffs: [0, 0, 0],
   c_coeffs: [0, 0, 0],
   thermal_distribution: "sinusoidal",
+  moisture_distribution: "sinusoidal",
   foundation: {},
   vehicle_load: { patches: [] },
 };
 export const metrics = {
   w_center_m: ["Centre deflection", "m"],
   max_abs_deflection_m: ["Peak |w|", "m"],
-  sigma_x_pa: ["Normal stress σx", "Pa"],
-  tau_xy_pa: ["In-plane shear τxy", "Pa"],
-  tau_xz_pa: ["Transverse shear τxz", "Pa"],
+  max_sigma_x_pa: ["Sampled max σx", "Pa"],
+  min_sigma_x_pa: ["Sampled min σx", "Pa"],
+  max_bottom_sigma_x_pa: ["Sampled bottom max σx", "Pa"],
+  max_abs_tau_xy_pa: ["Sampled peak |τxy|", "Pa"],
+  max_abs_tau_xz_pa: ["Sampled peak |τxz|", "Pa"],
+  sigma_x_pa: ["σx at (a/2, b/2, h/2)", "Pa"],
+  tau_xy_pa: ["τxy at (0, 0, −h/3)", "Pa"],
+  tau_xz_pa: ["τxz at (0, b/2, 0)", "Pa"],
   w_bar: ["Deflection w̄", ""],
   sigma_x_bar: ["Normal stress σ̄x", ""],
   tau_xy_bar: ["In-plane shear τ̄xy", ""],
@@ -89,6 +100,8 @@ export type Result = Record<Metric, number | null> & {
   ndof: number;
   time_s: number;
   field: Field;
+  point_results: (Query & { w_m: number; sigma_x_pa: number; sigma_y_pa: number;
+    tau_xy_pa: number; tau_xz_pa: number; tau_yz_pa: number; eps_x: number; eps_y: number })[];
   solver_warnings: string[];
   stiffness_info: {
     nnz: number;
@@ -156,6 +169,8 @@ export interface ElasticResponse extends DepthPoint {
   sigma_r_Pa: number;
   sigma_theta_Pa: number;
   tau_rz_Pa: number;
+  tau_theta_z_Pa: number;
+  tau_total_z_Pa: number;
   eps_z: number;
   eps_r: number;
   eps_theta: number;
@@ -163,10 +178,11 @@ export interface ElasticResponse extends DepthPoint {
   max_horizontal_stress_Pa: number;
 }
 export interface ElasticRequest {
-  category: string;
-  cbr: number;
-  traffic_msa: number;
-  bituminous_E_MPa: number;
+  category?: string;
+  cbr?: number;
+  traffic_msa?: number;
+  bituminous_E_MPa?: number;
+  layers?: ElasticResult["layers"];
   wheels: string;
   ctb_fatigue: boolean;
   wheel_force_N?: number;
@@ -209,8 +225,12 @@ export const api = {
   catalogue: () => request<{categories: string[]; cbr: number[]; traffic_msa: number[]}>("irc/flexible/catalogue-options"),
   elastic: (body: ElasticRequest) => request<ElasticResult>("irc/flexible/layered-elastic", body),
   solve: (c: Config) => request<Result>("solve", c),
-  sweep: (c: Config, loads: Vehicle[]) =>
-    request<Result[]>("solve-sweep", { base_config: c, load_cases: loads }),
+  sweep: async (c: Config, loads: Vehicle[]) => {
+    const { results, w_m, coordinates, elements } = await request<{
+      results: Omit<Result, "field">[]; w_m: number[][]; coordinates: Field["coordinates"]; elements: number[][];
+    }>("solve-sweep", { base_config: c, load_cases: loads });
+    return results.map((row, i) => ({ ...row, field: { coordinates, elements, w_m: w_m[i] } }));
+  },
   options: () => request<Option[]>("irc/options"),
   climateOptions: () => request<ClimateOptions>("irc/climate-options"),
   climateTemperature: (zone: string, thickness_m: number, period: string, interpolate: boolean) =>

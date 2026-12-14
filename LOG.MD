@@ -197,3 +197,147 @@ The thermal strain term nearly cancels the total-strain contribution to the top-
 - Added an Overview landing page introducing finite pavement sections, IRC loading and layered-elastic analysis, validation, and the project's numerical work. The hero displays the current computed deflection field.
 - Added direct navigation to the solver, IRC workflows and validation. Built the Streamlit component and verified the landing page and solver navigation in the local Streamlit app.
 - The public Streamlit app remains on the previous deployed build pending approval to reboot its existing sessions.
+
+## 2026-11-27 — Landing page state polish
+
+- Added explicit loading, failure with retry, and stale-result states to the landing plot preview. Reserved space for the preview and improved small-screen spacing and action target size.
+- Rebuilt the Streamlit bundle and verified the successful preview and content in the local Streamlit application. Failure, mobile rendering, keyboard and frame-by-frame motion remain unverified.
+
+## 2026-12-06 - M.Tech report revision and benchmark checks
+
+- Consolidated the formulation around the active plane-stress Q8 implementation. Revised the pavement provisions, software workflow and numerical evidence, and generated editable Word equations and refreshed exhibit lists.
+- Re-ran the eight-case plate validation and 27 focused regression tests. The IRC:37 Annex II.4 dual-wheel comparison reproduced the four published CTB stress components within 0.139–0.289%. Ran a seven-case deflection sensitivity study on two meshes per case.
+- Exported and inspected the 41-page Word PDF. Verified 11 preserved figures, two emblem occurrences, numbered equations and populated contents, figure and table fields. Independent thermal-only and documented IRC:58 rigid-slab benchmarks remain outstanding.
+
+## 2026-12-07 - PlateX presentation redesign
+
+- Created an editable v4 copy of the 17-slide M.Tech presentation. Simplified the visual hierarchy, replaced the heavy header and panel treatments, and retained the source exhibits and speaker notes.
+- Rebuilt 14 expressions as native PowerPoint equations and set a consistent left indent for display equations. Verified the render in desktop PowerPoint and checked that fractions, radicals, subscripts, and superscripts survived a PowerPoint save. PPTX integrity check passed with zero findings.
+- This was a presentation edit. Benchmark results were carried forward from the source deck.
+
+## 2026-12-07 - PlateX presentation follow-up
+
+- Removed the Edge Restraints slide, updated the contents and page numbers, and replaced the output-count headline with a plain archived-solver comparison.
+- Reframed the controlled deflection study around slab thickness and wheel position. Replaced the conclusion with a three-phase roadmap covering the FSDT-to-HSDT conversion, solver feature development and validation, and GUI development and web deployment.
+- Verified the 16-slide deck in desktop PowerPoint. The package integrity check passed, and all 14 native equations survived a PowerPoint save. Delivered the revision as v5 because the v4 file was locked by another process. The roadmap describes planned work.
+
+## 2026-12-07 - PlateX presentation flow review
+
+- Retained the wheel-load sensitivity study after the reference comparisons and the roadmap before Q&A. Reframed the study around slab thickness and wheel position and tied both findings to a proposed rigid-slab benchmark in Phase 2. Clarified that Phase 3 refines the browser workbench already shown.
+- Updated the contents wording and verified the existing page ranges. Rendered all 16 slides in desktop PowerPoint, checked the edited slides, and confirmed all 14 editable equations survived a PowerPoint save. The package integrity check passed.
+
+## 2026-12-07 - M.Tech presentation rehearsal script
+
+- Prepared a Markdown rehearsal script for the final 16-slide PlateX presentation with exact speaking lines, delivery notes, slide-specific questions and answers, and 11 questions covering the whole presentation.
+- Checked slide order, all four requested sections per slide, and matching question and answer numbers. Cross-checked case-specific figures and limitations against the project report material. The rehearsal timing is an estimate.
+
+## 2026-12-07 - M.Tech critical discussion brief
+
+- Prepared a sourced Markdown brief covering the professor’s ten questions in order, with discussion answers, coded pavement inputs, a report-ready HOSNT12 schematic, and benchmark and sensitivity tables.
+- Re-ran the 10 × 10 Zidi plate comparison and 13 layered-elastic tests. Reproduced all four IRC:37 Annex II.4 stresses and both mesh columns for the seven controlled wheel-load runs at the reported precision.
+- Recorded the H2 stress exception and combined-load assumption, the unresolved seven-layer IITPAVE observation, and pending independent thermal-only and rigid-slab benchmarks. The formal report and presentation were not changed.
+
+## Codex evidence archive, 14 December 2026
+
+- Exported the rendered history of five local PlateX Codex chats, with 72 prompts, 72 final replies and 168 progress updates. Indexed four delegated-agent threads and 18 automated review threads. Recorded 73 primary turns with durations, 15 Git commits, project documents and saved-artifact references.
+- Verified the ZIP integrity and SHA-256 manifest, archive links, record IDs, message counts and token-coverage counts. Detailed usage records survive for eight primary turns. Older local sessions retain thread counters and last-saved model settings. The related ChatGPT catalog contains 18 entries, including the archive request. Full historical ChatGPT transcripts were unavailable.
+
+## 2026-12-15 - GitHub README
+
+- Added a project overview, live app link, field-use illustration and analysis workflow diagram, local setup instructions, validation context and sourced comparison with other browser-based tools.
+- Checked local Markdown file links and parsed both SVG illustrations. The GitHub default branch currently contains only a README, so the documentation identifies the solver as a development workspace and does not claim source files are already published.
+- The live Streamlit page opened but did not finish rendering during this check; phone usability and deployed feature parity remain unverified. The diagrams are concept illustrations, not screenshots. No solver changes or numerical tests were required.
+
+## 2026-12-15 - README encoding and IITPAVE clarification
+
+- Replaced corrupted punctuation in the published README and both illustrations with ASCII characters. Added the IITPAVE benchmark context and the five-output difference range for the documented case, citing IRC:37-2018.
+- Verified the published README and illustrations contain no replacement characters or unexpected control characters. The comparison remains limited to the stated case and does not establish universal equivalence.
+
+## 2026-12-15 - Refreshed README images
+
+- Published the corrected ASCII-only illustrations under new image URLs and updated the README to avoid stale cached versions. Verified both published image files contain no replacement characters or non-ASCII text.
+
+## 2026-12-15 - Plate coordinates and IRC adapters
+
+- Adopted positive downward z and W. Converted top-minus-bottom temperature to negative T2, ordered the finite stack from the surface downward and aligned one-sided interface selection. The legacy h_bottom/h_top keys remain numeric min/max z.
+- Custom half-spaces bypass catalogue resolution and include the subgrade-side strain. Dual wheels return both vertical shear components and their magnitude. Updated sign expectations. Numerical checks follow with point recovery.
+
+## 2026-12-15 - Independent environmental loads and point results
+
+- Moisture can select its own spatial distribution. Omission preserves the historical thermal setting. Shared profiles retain combined quadrature. Skipped empty environmental integration and unloaded Gauss loops, validated one-based loads and vectorized element lookup.
+- Clamped roundoff at faces and included total in-plane and recovered shear strains in queries. Running parity and independent checks.
+
+## 2026-12-15 - Bounded request contracts
+
+- Forbid extra fields and non-finite values, require positive CBR and material selections, and type the six compliance payloads. Added per-axis (80), mesh (1,600 elements), layer (20), query (128), patch (128) and sweep (50) limits.
+- Bounded quadrature panels and charged actual adaptive orders against a shared cubic-work budget. Added the shared sweep response schema. Endpoint checks pending integration.
+
+## 2026-12-15 - Stress fields and sweep storage
+
+- Vectorized Q8 recovery at corners, midsides and centres with bilinear Gauss shear extrapolation. Extrema retain separate element limits at each ply face and midplane. Display planes average neighbouring elements. Sampled extrema can miss between-sample peaks.
+- Preallocated COO storage and returned shared coordinates/connectivity once with per-step displacement vectors. Retained the list return for field-free Python calls. Running regression and field checks.
+
+## 2026-12-15 - HTTP protection and tunnel access
+
+- Share mode generates a temporary Basic login for both the site and API. Capped API bodies at 1 MiB, bounded read waits, removed reflected request data from validation errors and limited expensive operations to 30 starts/minute and two concurrent workers per process.
+- A 120 s HTTP deadline returns 504. Native solves can continue in their occupied worker slot. No public tunnel was opened. Authentication and timeout tests pending.
+
+## 2026-12-15 - Independent regression cases
+
+- Added a thermal Navier series comparison and sign/superposition tests. Added an IIT Bombay Westergaard comparison for a full disk at the interior and tangent to a free edge. The preliminary 20 by 15 SFSF solution differs by +1.47% at the centre and +32.76% on the edge. The edge assertion tracks this discrepancy, which remains open.
+- Added resource, authentication, compliance, shear rotation, custom stack, mixed field and interpolation tests. The preceding 73-test suite passed before the new cases.
+
+## 2026-12-15 - Circular edge benchmark refinement
+
+- Checked the revised Westergaard equation for a full circular edge load in FHWA-RD-98-094 and IRC SP 62. It gives 9.29648 MPa, compared with 9.58304 MPa at the free edge (+3.08%). Used this geometry-specific reference for a 5% engineering regression check at both positions. The earlier 32.76% gap belongs to the older 0.572 expression. Neither comparison establishes accuracy for other slab geometries or contact shapes.
+
+## 2026-12-15 - React solver and IRC screens
+
+- Updated layer direction, physical top-minus-bottom temperature including T3, independent moisture, custom stack requests, shear components, query editing and result tables. Labelled fixed samples by coordinate and made sampled extrema prominent. Adapted sweep rendering to share mesh arrays and restricted iframe messaging to the serving origin.
+- The expanded backend suite passed 82 tests before switching the engineering reference. React build and end-to-end checks pending.
+
+## 2026-12-15 - Interactive visualization data
+
+- Added plate surface and contour overlays, stress maps, through-ply profiles, centreline cuts and an envelope calculated from actual sweep results. Exposed vendor kerb distances through the preview adapter. Shared convergence inputs between CLI and chart data.
+- Both React builds and TypeScript checks passed. Native chart integration is in progress.
+
+## 2026-12-15 - Native Streamlit analysis forms
+
+- Connected Plotly deflection, stress, section, thickness, envelope, layered depth/offset and validation charts. Added custom stacks, interface-aware depth sampling, editable plate queries, independent moisture controls and result downloads. Empty editor rows are skipped and partial locations flagged.
+- Preserved valid zero Poisson ratio in solver contracts. The standard isotropic form uses a positive range. Native forms and chart smoke tests pending.
+
+## 2026-12-15 - Streamlit workbench and IRC preview
+
+- Native analysis now opens by default. Added plan previews, sourced kerb lines, load placement, PQC climate and support inputs, finite catalogue and bridge solves. Kept React as an optional interface, using a cached ASGI portal and fragment callback without forced reruns.
+- The Python package index was inaccessible. Declared Plotly in requirements and included an offline path for the installed Streamlit renderer. Testing the native controls and bridge next.
+
+## 2026-12-15 - Interface checks and bridge lifecycle
+
+- Six catalogue depth profiles returned the prescribed −560 kPa at the loaded surface. Streamlit AppTest generated every plate view, moving envelope, IRC slab, native layered charts, paper errors and convergence plots. Added responsive spacing and metric cards. Replaced the temporary test transport with a cached HTTPX client on an AnyIO portal.
+- Browser preview on loopback timed out despite server startup. Verification covers UI state and figure data. Visual browser rendering remains unconfirmed.
+
+## 2026-12-15 - React overlays and sweep plots
+
+- Added Q8-projected contacts, query markers, a downward z indicator and selectable response curves. The graph uses the solved contact snapshot even when draft inputs change. Verified three consecutive bridge callbacks in AppTest. Final TypeScript and bundle checks pending.
+
+## 2026-12-15 - Documentation and UI regression coverage
+
+- Updated startup guidance, migration notes for z coordinates and sweep responses, deployment limits and temporary tunnel login documentation. Added two automated Streamlit checks for custom stacks, kerb limits, plotted contacts, queries, envelopes, sections, stress maps and paper data. Both passed independently. TypeScript and both updated Vite builds passed.
+- Reproduced a 4 m square, 300 mm SSSS slab on 50 MN/m³ with a +15 K top differential. Thermal-only w = −0.431874 mm and bottom centre stress = +1.905836 MPa. Adding a central 40 kN disk of 150 mm radius increased it to +2.648725 MPa.
+
+## 2026-12-15 - Contact integration and HTTP read limits
+
+- Replaced a blanket patch-count product with clipped bounding-box work estimates. Limited total contact overlaps and sweep element visits, vectorized overlap filtering and skipped untouched elements for pure vehicle loads. Kept the patch quadrature and force clipping unchanged. Added an oversized-contact regression.
+- The request-body timeout now covers the whole read. Stress-plane selection uses the same z tolerance as queries. Rechecking all tests after these changes.
+
+## 2026-12-15 - Final engineering verification
+
+- pytest -v passed 84 tests including archived numerical parity at 1e-12 relative tolerance, HTTP limits, independent plate checks, layered-elastic comparisons and Streamlit figure checks. One Starlette TestClient deprecation warning was emitted. All 44 CLI checks passed. The 10 by 10 validation command, unchanged IRC library self-test, backend Ruff, UI Ruff, TypeScript, production and Streamlit builds passed. All referenced bundle assets exist. No replacement characters were found in the checked UI sources.
+- Independent SSSS thermal-only deflection differed from the thin-plate Navier series by 0.0064% at 10 by 10. The 20 by 15 circular wheel case differed from the interior and revised circular edge references by 1.47% and 3.08%. A separate mixed footprint check with one half-clipped disk returned 46,000 N and exact nodal equality to unfiltered integration.
+- With the existing 100 kPa assumption in Zidi Table 3, 31 of 32 TSDT quantities met 2%. H2 axial stress remains 18.478% from the reference at 10 by 10. Its 20 by 20 value is −0.0260612 and the extrapolated estimate is −0.0272773 versus −0.02740. The extrapolation is diagnostic only.
+- The browser could not connect to local loopback. Plotly figure specifications were tested through the installed Streamlit renderer path. The separate Plotly package could not be installed offline. No deployment or external tunnel was started. Native computation may finish after the HTTP response deadline. Performance improvements were not timed against a baseline.
+
+## 2026-12-15 - PlateX v0.2.0 release
+
+- Prepared the native Streamlit workbench, bundled React interface and solver updates for publication from `codex/streamlit-migration`. Ignored local Windows and package-manager metadata.
+- Reran `pytest -v`. All 84 tests passed with one Starlette TestClient deprecation warning. Hosted verification follows the push.

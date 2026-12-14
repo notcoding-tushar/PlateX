@@ -109,7 +109,7 @@ def test_dual_tensor_superposition_and_midpoint_symmetry():
     stack = [layer(1200, 0.12), layer(90)]
     p = point(0.2, x=0.08, y=0.03)
     total, mid = solve_layered_elastic(stack, wheels, [p, point(0.2)])
-    radial = hoop = shear = vertical = disp = 0.0
+    radial = hoop = shear = tangential = vertical = disp = 0.0
     for patch in wheels:
         (single,) = solve_layered_elastic(stack, [patch], [p])
         angle = math.atan2(p.y_m - patch.y_m, p.x_m) - math.atan2(p.y_m, p.x_m)
@@ -117,12 +117,16 @@ def test_dual_tensor_superposition_and_midpoint_symmetry():
         radial += single.sigma_r_Pa * c * c + single.sigma_theta_Pa * s * s
         hoop += single.sigma_r_Pa * s * s + single.sigma_theta_Pa * c * c
         shear += single.tau_rz_Pa * c
+        tangential += single.tau_rz_Pa * s
         vertical += single.sigma_z_Pa
         disp += single.w_m
     np.testing.assert_allclose(
         [total.sigma_r_Pa, total.sigma_theta_Pa, total.tau_rz_Pa, total.sigma_z_Pa, total.w_m],
         [radial, hoop, shear, vertical, disp],
     )
+    assert abs(tangential) > 1
+    assert total.tau_theta_z_Pa == pytest.approx(tangential)
+    assert total.tau_total_z_Pa == pytest.approx(math.hypot(shear, tangential))
     assert abs(mid.tau_rz_Pa) < 1e-8
     # Probe the midpoint along the wheel line as well as the fallback +x axis.
     (rotated,) = solve_layered_elastic(stack, [wheel(x=-0.155), wheel(x=0.155)], [point(0.2)])

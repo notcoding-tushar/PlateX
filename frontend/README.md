@@ -18,7 +18,7 @@ For a temporary Windows demo, place the official Cloudflare Windows executable a
 `external_tools/cloudflare/cloudflared.exe`, then run `node scripts/share.mjs`
 from the repository root. Share the printed `trycloudflare.com` address. Keep
 the terminal and this computer running, and press Ctrl+C to stop sharing. The
-address is accessible to anyone who has it. The launcher builds the frontend
+site requires the printed temporary password and the username `platex`. Share credentials separately over a trusted channel. The launcher builds the frontend
 and runs a local API on port 18573. It requires the project's existing virtual
 environment and frontend dependencies.
 
@@ -46,7 +46,7 @@ Use **Stack checks & source notes** for the underlying trial-section provisions.
 Choose **HOSNT12 Q8 finite plate** for a finite section with edge supports.
 Place the contacts and open **Pavement analysis model** to prepare a plate with
 an explicit subgrade thickness. On the Pavement Layer Solver, **Pavement layers** shows
-the stack from `-h/2` to `+h/2`. Choose **Custom pavement stack** to start from the current isotropic properties. Set the number of layers, then edit each thickness and material from bottom to top. The section thickness updates automatically. Under **IRC Bridge**, Class AA wheeled requires four verified signed wheel-centre offsets in millimetres, entered from left to right.
+the stack from `-h/2` to `+h/2`. Choose **Custom pavement stack** to start from the current isotropic properties. Set the number of layers, then edit each thickness and material from the surface downward. The section thickness updates automatically. Under **IRC Bridge**, Class AA wheeled requires four verified signed wheel-centre offsets in millimetres, entered from left to right.
 
 Drag the surface to rotate, or select **Pan**
 to reposition the plot. Contour view supports panning. With the plot focused,

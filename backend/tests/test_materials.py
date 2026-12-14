@@ -28,9 +28,9 @@ def test_iso_equivalent_stack():
 
 def test_interface_d11_and_inert_properties():
     stack = default_three_layer_laminate(0.1)
-    top, core, _ = stack
-    assert layer_at_z(stack, top.h_bottom, "below") is core
-    assert layer_at_z(stack[::-1], top.h_bottom, "above") is top
+    bottom, core, _ = stack
+    assert layer_at_z(stack, bottom.h_bottom, "above") is core
+    assert layer_at_z(stack[::-1], bottom.h_bottom, "below") is bottom
     kw = {"h": 0.1, "material_mode": "laminate", "t_coeffs": (1, 4, 2), "c_coeffs": (0, 3, 1)}
     Db, Ds, env, _ = compute_stiffness_and_environment_resultants(layers=stack, **kw)
     assert reference_flexural_rigidity(0.1, "laminate", layers=stack)[0] == pytest.approx(Db[4, 4], rel=1e-12)

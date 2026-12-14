@@ -664,3 +664,27 @@ p { text-wrap: pretty; }
   .landingCapabilities { padding: 48px 0; }
   .landingAchievement { padding: 28px; }
 }
+
+
+/* Overview preview keeps its place as the analysis completes. */
+.landingFigure { display: flex; flex-direction: column; }
+.landingFigureEmpty {
+  min-height: 344px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+.landingFigureEmpty span { max-width: 42ch; overflow-wrap: anywhere; }
+.landingFigure > p { min-height: 48px; display: flex; align-items: center; }
+.landingIntro .MuiButton-root { min-width: 176px; }
+.landingCapabilityList .MuiButton-root { min-height: 44px; }
+@media (max-width: 800px) {
+  .landingHero { gap: 32px; }
+  .landingFigureHead { flex-wrap: wrap; }
+  .landingFigureEmpty { min-height: 240px; }
+  .landingAchievement { padding: 24px; }
+}

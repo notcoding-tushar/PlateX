@@ -4,6 +4,7 @@ import { api, initial, type Config, type Result } from "../api/client";
 export function usePavementAnalysis() {
   const [c, set] = useState<Config>(initial),
     [results, setResults] = useState<Result[]>([]),
+    [contacts, setContacts] = useState<Config["vehicle_load"][]>([]),
     [index, select] = useState(0),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -20,22 +21,18 @@ export function usePavementAnalysis() {
     setBusy(true);
     setError("");
     try {
-      if (!Number.isInteger(positions) || positions < 1)
-        throw new Error("Sweep positions must be a positive integer.");
+      if (!Number.isInteger(positions) || positions < 1 || positions > 50)
+        throw new Error("Sweep positions must be an integer from 1 to 50.");
       if (positions > 1 && !Number.isFinite(travel))
         throw new Error("Enter total travel in metres.");
-      const loaded =
-        positions === 1
-          ? [await api.solve(c)]
-          : await api.sweep(
-              c,
-              Array.from({ length: positions }, (_, i) => ({
-                patches: c.vehicle_load.patches.map((p) => ({
-                  ...p,
-                  x_m: p.x_m + (travel * i) / (positions - 1),
-                })),
-              })),
-            );
+      const loads = Array.from({ length: positions }, (_, i) => ({
+        ...c.vehicle_load,
+        patches: c.vehicle_load.patches.map(p => ({
+          ...p, x_m: p.x_m + (positions === 1 ? 0 : travel * i / (positions - 1)),
+        })),
+      }));
+      const loaded = positions === 1 ? [await api.solve(c)] : await api.sweep(c, loads);
+      setContacts(loads);
       setResults(loaded);
       select(0);
       setSnapshot(signature);
@@ -48,6 +45,6 @@ export function usePavementAnalysis() {
   useEffect(() => {
     void run();
   }, []);
-  return { c, set, results, index, select, busy, error, surface, setSurface, count,
+  return { c, set, contacts, results, index, select, busy, error, surface, setSurface, count,
     setCount, travel, setTravel, notes, setNotes, r, positions, dirty, run };
 }

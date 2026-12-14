@@ -88,13 +88,15 @@ def validate_layer(lyr: LayerProperty) -> None:
 def layer_at_z(layers: list[LayerProperty], zp: float,
                side: Literal["auto", "above", "below"] = "auto") -> LayerProperty:
     """Keep input order for auto, selecting the requested ply at a shared interface."""
-    matches = [ply for ply in layers if ply.h_bottom - 1e-12 <= zp <= ply.h_top + 1e-12]
+    # Physical above is the smaller z value since depth increases downward.
+    tol = max(1e-12, sum(p.h_top - p.h_bottom for p in layers) * 1e-9)
+    matches = [ply for ply in layers if ply.h_bottom - tol <= zp <= ply.h_top + tol]
     if not matches:
         raise ValueError(f"No layer contains thickness coordinate {zp}.")
     if side == "above":
-        return max(matches, key=lambda ply: ply.h_bottom)
-    if side == "below":
         return min(matches, key=lambda ply: ply.h_bottom)
+    if side == "below":
+        return max(matches, key=lambda ply: ply.h_bottom)
     return matches[0]
 
 def material_at_z(
@@ -193,7 +195,8 @@ def compute_stiffness_and_environment_resultants(
 
     M = [np.zeros((4, 4), dtype=float) for _ in range(7)]
     S = [np.zeros((2, 2), dtype=float) for _ in range(7)]
-    env_resultants = environmental_resultants(h, material_mode, E, nu, alpha, beta, active_layers, t_coeffs, c_coeffs)
+    env_resultants = (np.zeros(15) if t_coeffs is None and c_coeffs is None else
+                      environmental_resultants(h, material_mode, E, nu, alpha, beta, active_layers, t_coeffs, c_coeffs))
 
     for z, wz, Cb, Cs, _, _ in _thickness_points(h, material_mode, E, nu, alpha, beta, active_layers):
 

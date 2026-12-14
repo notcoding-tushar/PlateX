@@ -157,7 +157,7 @@ def _observed_order(v1: float, v2: float, v3: float, n1: int, n2: int, n3: int) 
 
 
 def h2_stress_refinement() -> H2Refinement:
-    """Sample the same top-centre stress on three even meshes and estimate its mesh limit."""
+    """Sample the same bottom-centre stress on three even meshes and estimate its mesh limit."""
     meshes = (10, 14, 20)
     rows = []
     for mesh in meshes:
@@ -172,6 +172,22 @@ def h2_stress_refinement() -> H2Refinement:
         )
     return H2Refinement(meshes=rows, stress_reference=PAPER_TABLE_3_TSDT[100, 0][1],
                         observed_order=order if estimate is not None else None, stress_limit_estimate=estimate)
+
+
+def convergence_samples(K0, J0, hygro, meshes=(4, 6, 8, 10, 14, 20)):
+    """Shared source for the CLI refinement study and interactive value plots."""
+    for mesh in meshes:
+        result = solve_paper_case(K0, J0, mesh, hygro)
+        yield mesh, {key: result[key] for key in ("w_center_m", *_NORMALISED)}
+
+
+def richardson(samples):
+    """Return a limit only when the three finest values support a positive order."""
+    (n1, a), (n2, b), (n3, c) = samples[-3:]
+    order = _observed_order(a, b, c, n1, n2, n3)
+    if not math.isfinite(order):
+        return None
+    return c + (c - b) / ((n3/n2)**order - 1)
 
 
 def run_convergence_study(meshes=(4, 6, 8, 10, 12, 16, 20, 24, 28, 32)) -> None:
@@ -193,8 +209,7 @@ def run_convergence_study(meshes=(4, 6, 8, 10, 12, 16, 20, 24, 28, 32)) -> None:
               f" |{'d w_bar':>10}{'d sig_x':>10}{'d tau_xy':>10}{'d tau_xz':>10}   (change vs previous mesh, %)")
         prev = None
         history: list[tuple[int, list[float]]] = []
-        for mesh in meshes:
-            r = solve_paper_case(K0, J0, mesh, hygro)
+        for mesh, r in convergence_samples(K0, J0, hygro, meshes):
             vals = [r[k] for k in _NORMALISED]
             chg = [""] * 4 if prev is None else [f"{(v - p) / abs(p) * 100:.3f}" for v, p in zip(vals, prev)]
             print(f"{mesh:>4}x{mesh:<2}{r['w_center_m']:>16.6e}{vals[0]:>10.5f}{vals[1]:>13.5f}{vals[2]:>12.5f}"

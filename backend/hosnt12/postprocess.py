@@ -14,14 +14,13 @@ from .schemas import AnalysisConfig, PointResult, QueryPoint
 
 def find_elements_at(mesh: MeshData, xp: float, yp: float):
     """All elements containing the point (several when it lies on a shared edge or node)."""
-    candidates = []
-    for ei, el in enumerate(mesh.elements):
-        ce = mesh.coords[el]
-        if (
-            ce[:, 0].min() - 1e-9 <= xp <= ce[:, 0].max() + 1e-9
-            and ce[:, 1].min() - 1e-9 <= yp <= ce[:, 1].max() + 1e-9
-        ):
-            candidates.append((ei, el, ce))
+    # Structured clockwise Q8 corners 7 and 3 bound each element.
+    lo = mesh.coords[mesh.elements[:, 6]]
+    hi = mesh.coords[mesh.elements[:, 2]]
+    inside = (
+        (lo[:, 0] - 1e-9 <= xp) & (xp <= hi[:, 0] + 1e-9) & (lo[:, 1] - 1e-9 <= yp) & (yp <= hi[:, 1] + 1e-9)
+    )
+    candidates = [(i, mesh.elements[i], mesh.coords[mesh.elements[i]]) for i in np.flatnonzero(inside)]
     if not candidates:
         raise ValueError(f"No element contains point {(xp, yp)}.")
     return candidates
@@ -78,8 +77,11 @@ def evaluate_point(
     config: AnalysisConfig, mesh: MeshData, layers, uf: np.ndarray, point: QueryPoint
 ) -> PointResult:
     xp, yp, zp = point.x_m, point.y_m, point.z_m
-    if not (0 <= xp <= config.a and 0 <= yp <= config.b and abs(zp) <= config.h / 2):
+    if not (
+        0 <= xp <= config.a and 0 <= yp <= config.b and abs(zp) <= config.h / 2 + max(1e-12, config.h * 1e-9)
+    ):
         raise ValueError(f"Query point {point.label!r} lies outside the plate.")
+    zp = min(config.h / 2, max(-config.h / 2, zp))
     layer = layer_at_z(layers, zp, point.layer_side) if layers else None
     Cb, Cs, alpha_vec, beta_vec = material_at_z(
         config.material_mode, config.E, config.nu, config.alpha, config.beta, layer
@@ -88,23 +90,37 @@ def evaluate_point(
         1.0 if config.thermal_distribution == "uniform" else sinusoidal_field(xp, yp, config.a, config.b)
     )
     temp_pt = environmental_profile(zp, config.h, config.t_coeffs) * spatial
-    conc_pt = environmental_profile(zp, config.h, config.c_coeffs) * spatial
+    moisture = config.moisture_distribution or config.thermal_distribution
+    conc_pt = environmental_profile(zp, config.h, config.c_coeffs) * (
+        1.0 if moisture == "uniform" else sinusoidal_field(xp, yp, config.a, config.b)
+    )
     eps_env = alpha_vec * temp_pt + beta_vec * conc_pt
 
     cands = find_elements_at(mesh, xp, yp)
     w0_val = 0.0
     stress4 = np.zeros(4, dtype=float)
     shear2 = np.zeros(2, dtype=float)
+    total = np.zeros(4)
+    shear = np.zeros(2)
     for _, el, ce in cands:
         xi, eta = natural_coordinates(ce, xp, yp)
         ue = uf[(el[:, None] * DOF + np.arange(DOF)).reshape(-1)]
         N, strain4, _ = element_strains(ce, ue, xi, eta, zp)
         stress4 += Cb @ (strain4 - eps_env)
-        shear2 += Cs @ recovered_shear_strain(ce, ue, xi, eta, zp)
+        recovered = recovered_shear_strain(ce, ue, xi, eta, zp)
+        shear2 += Cs @ recovered
+        total += strain4
+        shear += recovered
         w0_val += float(N @ ue[W::DOF])
     nc = float(len(cands))
     return PointResult(
         label=point.label,
+        layer_side=point.layer_side,
+        eps_x=total[0] / nc,
+        eps_y=total[1] / nc,
+        gamma_xy=total[3] / nc,
+        gamma_xz=shear[0] / nc,
+        gamma_yz=shear[1] / nc,
         x_m=xp,
         y_m=yp,
         z_m=zp,
@@ -115,6 +131,100 @@ def evaluate_point(
         tau_xz_pa=shear2[0] / nc,
         tau_yz_pa=shear2[1] / nc,
     )
+
+
+class PlateGrid:
+    """Q8 corner, midside and centre samples on the uniform rectangular mesh.
+
+    Keep separate element limits for extrema. Average shared samples only for
+    display. Shear is always extrapolated from the four reduced Gauss points.
+    """
+
+    def __init__(self, config, mesh, layers, uf):
+        self.config, self.layers = config, layers
+        ce = mesh.coords[mesh.elements[0]]
+        ue = uf.reshape(-1, DOF)[mesh.elements].reshape(len(mesh.elements), -1)
+        gp = gauss_sp
+        corners = [(-1, -1), (1, -1), (1, 1), (-1, 1)]
+        shear = np.array([b_matrices(*element_geometry(ce, gp * i, gp * j)[:3])[1] for i, j in corners])
+        normals, transverse, shapes = [], [], []
+        for y in (-1, 0, 1):
+            for x in (-1, 0, 1):
+                shape, dx, dy, _ = element_geometry(ce, x, y)
+                shapes.append(shape)
+                normals.append(b_matrices(shape, dx, dy)[0])
+                weights = [0.25 * (1 + i * x / gp) * (1 + j * y / gp) for i, j in corners]
+                transverse.append(np.einsum("i,ijk->jk", weights, shear))
+        self.b = np.einsum("eij,kj->eki", normals, ue)
+        self.s = np.einsum("eij,kj->eki", transverse, ue)
+        self.w = np.einsum("ij,kj->ik", shapes, ue[:, W::DOF])
+        self.x = np.linspace(0, config.a, 2 * config.m + 1)
+        self.y = np.linspace(0, config.b, 2 * config.n + 1)
+        ey, ex = np.indices((config.n, config.m)).reshape(2, -1)
+        dy, dx = np.indices((3, 3)).reshape(2, -1, 1)
+        self.indices = (2 * ey + dy, 2 * ex + dx)
+        self.count = np.zeros((len(self.y), len(self.x)))
+        np.add.at(self.count, self.indices, 1)
+        self.sine = np.sin(np.pi * self.y[self.indices[0]] / config.b) * np.sin(
+            np.pi * self.x[self.indices[1]] / config.a
+        )
+
+    def average(self, values):
+        grid = np.zeros_like(self.count)
+        np.add.at(grid, self.indices, values)
+        return grid / self.count
+
+    def stresses(self, z, ply):
+        c = self.config
+        cb, cs, alpha, beta = material_at_z(c.material_mode, c.E, c.nu, c.alpha, c.beta, ply)
+        b, s = self.b, self.s
+        eps = b[..., :4] + z * b[..., 4:8] + z * z * b[..., 8:12]
+        eps[..., [0, 1, 3]] += z**3 * b[..., 12:]
+        for coeffs, expansion, dist in (
+            (c.t_coeffs, alpha, c.thermal_distribution),
+            (c.c_coeffs, beta, c.moisture_distribution or c.thermal_distribution),
+        ):
+            if coeffs:
+                scale = 1 if dist == "uniform" else self.sine[..., None]
+                eps -= environmental_profile(z, c.h, coeffs) * expansion * scale
+        gamma = s[..., :2] + z * s[..., 2:4] + z * z * s[..., 4:6] + z**3 * s[..., 6:]
+        normal = eps @ cb.T
+        return normal[..., 0], normal[..., 1], normal[..., 3], (gamma @ cs.T)[..., 0]
+
+    def plane(self, z, side="auto"):
+        if abs(z) > self.config.h / 2 + max(1e-12, self.config.h * 1e-9):
+            raise ValueError("The stress plane must lie within the section.")
+        z = min(self.config.h / 2, max(-self.config.h / 2, z))
+        ply = layer_at_z(self.layers, z, side) if self.layers else None
+        sx, sy, xy, xz = map(self.average, self.stresses(z, ply))
+        return {
+            "sigma_x": sx,
+            "sigma_y": sy,
+            "tau_xy": xy,
+            "tau_xz": xz,
+            "principal_max": (sx + sy) / 2 + np.hypot((sx - sy) / 2, xy),
+        }
+
+    def extrema(self):
+        sx_min, sx_max = math.inf, -math.inf
+        xy_min = xz_min = math.inf
+        xy_max = xz_max = -math.inf
+        for ply in sorted(self.layers, key=lambda p: p.h_bottom) or [None]:
+            lo, hi = (ply.h_bottom, ply.h_top) if ply else (-self.config.h / 2, self.config.h / 2)
+            for z in (lo, (lo + hi) / 2, hi):
+                sx, _, xy, xz = self.stresses(z, ply)
+                sx_min, sx_max = min(sx_min, sx.min()), max(sx_max, sx.max())
+                xy_min, xy_max = min(xy_min, xy.min()), max(xy_max, xy.max())
+                xz_min, xz_max = min(xz_min, xz.min()), max(xz_max, xz.max())
+        return {
+            "min_sigma_x_pa": sx_min,
+            "max_sigma_x_pa": sx_max,
+            "max_tau_xy_pa": xy_max,
+            "max_tau_xz_pa": xz_max,
+            "max_abs_tau_xy_pa": max(-xy_min, xy_max),
+            "max_abs_tau_xz_pa": max(-xz_min, xz_max),
+            "max_bottom_sigma_x_pa": sx.max(),
+        }
 
 
 def sample_response(config, mesh, layers, uf, flexural_rigidity):
@@ -139,6 +249,7 @@ def sample_response(config, mesh, layers, uf, flexural_rigidity):
         w_bar = sigma_x_bar = tau_xy_bar = tau_xz_bar = None
 
     return {
+        **PlateGrid(config, mesh, layers, uf).extrema(),
         "w_center_m": w_center,
         "max_abs_deflection_m": float(np.max(np.abs(uf[W::DOF]))),
         "min_deflection_m": float(np.min(uf[W::DOF])),

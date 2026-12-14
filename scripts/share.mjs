@@ -1,6 +1,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { randomBytes } from "node:crypto";
 import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
@@ -43,10 +44,14 @@ await new Promise((resolve, reject) => {
   probe.listen(18573, "127.0.0.1", () => probe.close(resolve));
 });
 const app = "from api.main import app; from fastapi.staticfiles import StaticFiles; import uvicorn; app.mount('/', StaticFiles(directory='frontend/dist', html=True)); uvicorn.run(app, host='127.0.0.1', port=18573)";
+const password = randomBytes(18).toString("base64url");
+process.env.PLATEX_SHARE_PASSWORD = password;
 start(python, ["-c", app]);
+delete process.env.PLATEX_SHARE_PASSWORD;
+const authorization = "Basic " + Buffer.from("platex:" + password).toString("base64");
 let ready = false;
 for (let i = 0; i < 100 && !stopping; i++) {
-  ready = await fetch("http://127.0.0.1:18573/api/health", { signal: AbortSignal.timeout(500) })
+  ready = await fetch("http://127.0.0.1:18573/api/health", { headers: { authorization }, signal: AbortSignal.timeout(500) })
     .then(r => r.ok, () => false);
   if (ready) break;
   await delay(200);
@@ -55,6 +60,7 @@ if (!ready || stopping) {
   console.error("PlateX did not start on port 18573.");
   stop(1);
 } else {
+  console.log("Temporary login — user platex, password " + password + ". Send credentials separately.");
   console.log("Share the trycloudflare.com URL below. Press Ctrl+C to stop sharing.");
   start(cloudflared, ["tunnel", "--no-autoupdate", "--url", "http://127.0.0.1:18573"]);
 }

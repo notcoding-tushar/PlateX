@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { Button, ToggleButton, ToggleButtonGroup } from "@mui/material";
-import type { Field } from "../api/client";
+import type { Field, Patch, Result } from "../api/client";
 import { fmt } from "../api/client";
 import { palette } from "../theme";
 
@@ -35,7 +35,9 @@ function interpolate(w: number[], x: number, y: number) {
   ];
   return s.reduce((sum, n, i) => sum + n * w[i], 0);
 }
-export function Plot({ field, surface }: { field: Field; surface: boolean }) {
+export function Plot({ field, surface, patches, points }: {
+  field: Field; surface: boolean; patches?: Patch[]; points?: Result["point_results"];
+}) {
   const [view, setView] = useState(initialView), [mode, setMode] = useState("rotate");
   const pointer = useRef<{id: number; x: number; y: number} | null>(null);
   const { yaw, pitch } = view;
@@ -110,11 +112,33 @@ export function Plot({ field, surface }: { field: Field; surface: boolean }) {
           });
         }
     }
-    return { cells: cells.sort((u, v) => u.depth - v.depth), high, low };
-  }, [field, surface, yaw, pitch]);
+    const corner = field.coordinates[field.elements[0][2]];
+    const m = Math.round(a/corner[0]), n = Math.round(b/corner[1]);
+    function locate(x: number, y: number) {
+      const i = Math.min(m-1, Math.floor(x*m/a)), j = Math.min(n-1, Math.floor(y*n/b));
+      const ws = field.elements[j*m+i].map(k => field.w_m[k]);
+      return project(x, y, interpolate(ws, 2*(x*m/a-i)-1, 2*(y*n/b-j)-1));
+    }
+    const outlines = patches?.map(p => {
+      let path = "", pen = "M";
+      for (let k=0; k<=64; k++) {
+        const t = Math.PI*k/32, side = Math.floor(k/16)%4, f = k%16/16;
+        const x = p.x_m + (p.shape === "circle" ? p.radius_m!*Math.cos(t)
+          : p.length_m! * [f-.5, .5, .5-f, -.5][side]);
+        const y = p.y_m + (p.shape === "circle" ? p.radius_m!*Math.sin(t)
+          : p.width_m! * [-.5, f-.5, .5, .5-f][side]);
+        if (x<0 || x>a || y<0 || y>b) { pen = "M"; continue; }
+        path += pen + locate(x,y).join(",");
+        pen = "L";
+      }
+      return path;
+    });
+    const markers = points?.map(p => ({ label: p.label, pos: project(p.x_m,p.y_m,p.w_m) }));
+    return { cells: cells.sort((u, v) => u.depth - v.depth), high, low, outlines, markers };
+  }, [field, surface, yaw, pitch, patches, points]);
   const pan = !surface || mode === "pan";
   const axes = surface ? [["x", Math.cos(yaw), -Math.sin(yaw)*Math.sin(pitch)],
-    ["y", -Math.sin(yaw), -Math.cos(yaw)*Math.sin(pitch)], ["z", 0, -Math.cos(pitch)]] as const
+    ["y", -Math.sin(yaw), -Math.cos(yaw)*Math.sin(pitch)], ["z", 0, Math.cos(pitch)]] as const
     : [["x", 1, 0], ["y", 0, -1]] as const;
   return (
     <div className="plotArea">
@@ -174,7 +198,11 @@ export function Plot({ field, surface }: { field: Field; surface: boolean }) {
               strokeWidth=".8"
             />
           </g>
-        ))}</g>
+        ))}
+        {drawing.outlines?.map((path,i) => <path key={i} d={path} fill="none" stroke="#ef7825" strokeWidth="2"/>)}
+        {drawing.markers?.map(({label,pos},i) => <circle key={i} cx={pos[0]} cy={pos[1]}
+          r="4" fill="#ad2443" stroke="white"><title>{label}</title></circle>)}
+        </g>
         <g transform="translate(46 246)" fill={palette.ink} textAnchor="middle" fontSize="12">
           {axes.map(([name, x, y]) => <g key={name}><line x2={22*x} y2={22*y} stroke={palette.ink}/>
             <text x={32*x} y={32*y+4}>{name}</text></g>)}</g>

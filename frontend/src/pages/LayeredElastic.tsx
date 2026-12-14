@@ -10,6 +10,8 @@ function PointDetails({ row }: { row: ElasticResponse }) {
     ["Radial stress σr", row.sigma_r_Pa / 1000, "kPa"],
     ["Hoop stress σθ", row.sigma_theta_Pa / 1000, "kPa"],
     ["Shear τrz", row.tau_rz_Pa / 1000, "kPa"],
+    ["Tangential shear τθz", row.tau_theta_z_Pa / 1000, "kPa"],
+    ["Total vertical shear", row.tau_total_z_Pa / 1000, "kPa"],
     ["Vertical strain εz", row.eps_z * 1e6, "µε"],
     ["Radial strain εr", row.eps_r * 1e6, "µε"],
     ["Hoop strain εθ", row.eps_theta * 1e6, "µε"],
@@ -47,8 +49,8 @@ export function LayeredElastic() {
       .catch(e => { if (active) setError(e.message); });
     return () => { active = false; };
   }, [retry]);
-  const body = { category, cbr: Number(cbr), traffic_msa: Number(traffic), bituminous_E_MPa: modulus,
-    layers: custom ? layers : undefined, wheels, ctb_fatigue: load === "ctb", points: probe ? [point] : [],
+  const body = { ...(custom ? {layers} : {category, cbr: Number(cbr), traffic_msa: Number(traffic), bituminous_E_MPa: modulus}),
+    wheels, ctb_fatigue: load === "ctb", points: probe ? [point] : [],
     wheel_force_N: force == null ? undefined : force*1000,
     pressure_Pa: pressure == null ? undefined : pressure*1e6,
     spacing_m: wheels === "dual" && spacing != null ? spacing : undefined };
@@ -85,7 +87,7 @@ export function LayeredElastic() {
         <Select label="Layer configuration" value={custom ? "custom" : "catalogue"} set={v => setCustom(v === "custom")}
           items={[["catalogue", "IRC catalogue"], ["custom", "Custom layers"]]} />
         {custom && <>
-          <Select label="Number of layers" value={String(layers.length)} items={menu(Array.from({length: 10}, (_, i) => i + 1))}
+          <Select label="Number of layers" value={String(layers.length)} items={menu(Array.from({length: 20}, (_, i) => i + 1))}
             set={v => { const count = Number(v); const finite = layers.slice(0, -1);
               while (finite.length < count - 1) finite.push({name: `Layer ${finite.length + 1}`, thickness_m: 0.1, E_Pa: 200e6, nu: 0.3});
               setLayers([...finite.slice(0, count - 1), layers[layers.length - 1]]); }} />
@@ -120,7 +122,7 @@ export function LayeredElastic() {
             items={[["above", "Above"], ["below", "Below"]]} />
         </>}
       </Section>
-      <div className="inner"><Button variant="contained" disabled={!options || busy} onClick={run}>
+      <div className="inner"><Button variant="contained" disabled={(!custom && !options) || busy} onClick={run}>
         {busy ? "Solving…" : "Run layered analysis"}</Button></div>
     </aside>
     <section className="card">
@@ -136,8 +138,8 @@ export function LayeredElastic() {
             <tbody>{result.critical.map((row, i) => <tr key={i}>
               <th>{row.layer}<small>{row.label?.split(" · ")[0]}</small></th>
               <td>{fmt(row.depth_m*1000)} mm<small>{row.side}</small></td>
-              <td>{fmt(1e6*(row.layer === "subgrade" ? row.eps_z : row.max_horizontal_strain))} µε
-                <small>{row.layer === "subgrade" ? "Vertical" : "Max. horizontal"}</small>
+              <td>{fmt(1e6*(row.side === "below" ? row.eps_z : row.max_horizontal_strain))} µε
+                <small>{row.side === "below" ? "Vertical" : "Max. horizontal"}</small>
                 {row.layer === "CTB" && <span>{fmt(row.max_horizontal_stress_Pa/1000)} kPa</span>}</td>
             </tr>)}</tbody></table>
         </div>

@@ -31,7 +31,7 @@ export default function App() {
   const [tab, setTab] = useState(-1),
     [visited, setVisited] = useState(false),
     [drawer, setDrawer] = useState(false);
-  const { c, set, results, index, select, busy, error, surface, setSurface, count,
+  const { c, set, contacts, results, index, select, busy, error, surface, setSurface, count,
     setCount, travel, setTravel, notes, setNotes, r, positions, dirty, run } = usePavementAnalysis();
   const csv = () => {
     if (!r) return;
@@ -105,7 +105,7 @@ export default function App() {
         </Toolbar>
       </AppBar>
       <main>
-        {tab === -1 && <Landing result={r ?? null} openSolver={() => setTab(0)}
+        {tab === -1 && <Landing result={r ?? null} busy={busy} error={error} dirty={dirty} retry={run} openSolver={() => setTab(0)}
           openIrc={() => { setVisited(true); setTab(1); }} openValidation={() => setTab(2)} />}
         {tab === 0 && (
           <>
@@ -160,7 +160,7 @@ export default function App() {
                     </ToggleButtonGroup>
                   </div>
                   {r ? (
-                    <Plot field={r.field} surface={surface} />
+                    <Plot field={r.field} surface={surface} patches={contacts[index]?.patches} points={r.point_results} />
                   ) : (
                     <div className="empty" role="status">
                       {busy
@@ -190,15 +190,38 @@ export default function App() {
                   </div>
                 </section>
                 {results.length > 1 && (
+                  <section className="card inner">
+                  <h2>Moving load envelope</h2>
+                  {([
+                    ["Peak |w| (mm)", results.map(v => v.max_abs_deflection_m! * 1000)],
+                    ["Centre w (mm)", results.map(v => v.w_center_m! * 1000)],
+                    ["Bottom tensile σx (MPa)", results.map(v => Math.max(0, v.max_bottom_sigma_x_pa!) / 1e6)],
+                  ] as const).map(([name, values]) => {
+                    const lo = Math.min(...values), hi = Math.max(...values);
+                    const x = (i: number) => 12 + 456*i/(values.length-1);
+                    const y = (v: number) => hi === lo ? 35 : 60-50*(v-lo)/(hi-lo);
+                    return <div key={name}>
+                      <strong>{name} · {fmt(values[index])}</strong>
+                      <svg viewBox="0 0 480 70" width="100%" role="img" aria-label={name}>
+                        <polyline points={values.map((v,i) => [x(i),y(v)].join(",")).join(" ")}
+                          fill="none" stroke="#087e83" strokeWidth="2"/>
+                        {values.map((v,i) => <circle key={i} cx={x(i)} cy={y(v)} r={i===index ? 5 : 3}
+                          fill={i===index ? "#ce531e" : "#087e83"} onClick={() => select(i)}>
+                          <title>x = {fmt(contacts[i].patches[0].x_m)} m · {fmt(v)}</title></circle>)}
+                      </svg>
+                    </div>;
+                  })}
+                  <p>First contact x from {fmt(contacts[0].patches[0].x_m)} to {fmt(contacts[contacts.length-1].patches[0].x_m)} m</p>
                   <Select
                     label="Sweep result"
                     value={String(index)}
                     set={(v) => select(Number(v))}
                     items={results.map((_, i) => [
                       String(i),
-                      "Position " + (i + 1) + " / " + results.length,
+                      "Position " + (i + 1) + " · x = " + fmt(contacts[i].patches[0].x_m) + " m",
                     ])}
                   />
+                  </section>
                 )}
                 <section className="card response">
                   <div className="cardHeading">
@@ -207,7 +230,7 @@ export default function App() {
                   </div>
                   <div className="metrics">
                     {(
-                      ["w_center_m", "sigma_x_pa", "tau_xz_pa"] as Metric[]
+                      ["w_center_m", "max_bottom_sigma_x_pa", "max_abs_tau_xz_pa"] as Metric[]
                     ).map((k) => (
                       <div key={k}>
                         <span>{metrics[k][0]}</span>
@@ -217,6 +240,19 @@ export default function App() {
                       </div>
                     ))}
                   </div>
+                  <p className="meta">Positive w and z point down. Stress extrema sample nine locations per
+                    element on each ply’s faces and midplane. Fixed Zidi samples are listed by coordinate.</p>
+                  {!!r?.point_results.length && <Section title="Query point responses" open>
+                    <div style={{overflowX:"auto"}}><table>
+                      <thead><tr>{["Point", "Side", "x, y, z (m)", "w (mm)", "σx (Pa)", "σy (Pa)", "τxy (Pa)",
+                        "τxz (Pa)", "τyz (Pa)", "εx", "εy"].map(h => <th key={h}>{h}</th>)}</tr></thead>
+                      <tbody>{r.point_results.map((p, i) => <tr key={i}>
+                        <th>{p.label}</th><td>{p.layer_side}</td><td>{[p.x_m,p.y_m,p.z_m].map(fmt).join(", ")}</td>
+                        {[p.w_m*1000,p.sigma_x_pa,p.sigma_y_pa,p.tau_xy_pa,p.tau_xz_pa,p.tau_yz_pa,p.eps_x,p.eps_y]
+                          .map((v,j) => <td key={j}>{fmt(v)}</td>)}
+                      </tr>)}</tbody>
+                    </table></div>
+                  </Section>}
                   <Section title="All result quantities">
                     <dl>
                       {keys.map((k) => (

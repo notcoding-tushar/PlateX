@@ -48,7 +48,11 @@ def test_sweep_and_errors():
     cases = [patch, {**BASE, "q0": 0}]
     response = client.post("/api/solve-sweep", json={"base_config": BASE, "load_cases": cases})
     assert response.status_code == 200
-    first, second = response.json()
+    data = response.json()
+    first, second = data["results"]
+    assert len(data["coordinates"]) == len(data["w_m"][0]) == first["nodes"]
+    assert len(data["elements"]) == 6 and len(data["w_m"]) == 2
+    assert first["field"] is None and second["field"] is None
     assert first["w_center_m"] > 0
     assert second["w_center_m"] == 0 and second["w_bar"] is None
 

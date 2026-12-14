@@ -81,29 +81,57 @@ def assemble_rhs(config: AnalysisConfig, mesh: MeshData, layers) -> np.ndarray:
     coords, elements, _ = mesh
     a, b, m, n = config.a, config.b, config.m, config.n
     q0, vehicle_load = config.q0, config.vehicle_load
-    env_resultants = environmental_resultants(
-        config.h,
-        config.material_mode,
-        config.E,
-        config.nu,
-        config.alpha,
-        config.beta,
-        layers,
-        config.t_coeffs,
-        config.c_coeffs,
+    if vehicle_load:
+        vehicle_load.validate_nodes(len(coords))
+    thermal = config.thermal_distribution
+    moisture = config.moisture_distribution or thermal
+    # Keep the original combined quadrature when both fields share a distribution.
+    fields = (
+        [(thermal, config.t_coeffs, config.c_coeffs)]
+        if thermal == moisture
+        else [(thermal, config.t_coeffs, None), (moisture, None, config.c_coeffs)]
     )
-    has_environment = np.any(env_resultants)
+    loads = []
+    for distribution, temp, conc in fields:
+        if not (any(temp or ()) or any(conc or ())):
+            continue
+        resultants = environmental_resultants(
+            config.h, config.material_mode, config.E, config.nu, config.alpha, config.beta, layers, temp, conc
+        )
+        if np.any(resultants):
+            loads.append((distribution, resultants))
     gp3, gw3 = GAUSS3, WEIGHTS3
     Fglob = np.zeros(len(coords) * DOF)
     local_w_dofs = np.arange(8) * DOF + W
 
-    for el in elements:
+    # Restrict quadrature to patches whose bounding boxes meet each element.
+    # Keep input order so overlapping pressures sum in the archived order.
+    contacts = [[] for _ in elements]
+    if vehicle_load and vehicle_load.patches:
+        lo, hi = coords[elements[:, 6]], coords[elements[:, 2]]
+        for p in vehicle_load.patches:
+            dx, dy = p.radius_m or p.length_m / 2, p.radius_m or p.width_m / 2
+            overlap = (
+                (lo[:, 0] < p.x_m + dx)
+                & (hi[:, 0] > p.x_m - dx)
+                & (lo[:, 1] < p.y_m + dy)
+                & (hi[:, 1] > p.y_m - dy)
+            )
+            for i in np.flatnonzero(overlap):
+                contacts[i].append(p)
+
+    for el, patches in zip(elements, contacts):
+        if not patches and not q0 and not loads:
+            continue
         ce = coords[el]
         edofs = (el[:, None] * DOF + np.arange(DOF)).reshape(-1)
         Fe = np.zeros(8 * DOF, dtype=float)
-        if vehicle_load and vehicle_load.patches:
-            Fe[local_w_dofs] += patch_load_vector(ce, vehicle_load.patches)
+        if patches:
+            Fe[local_w_dofs] += patch_load_vector(ce, patches)
 
+        if not loads and not q0:
+            np.add.at(Fglob, edofs, Fe)
+            continue
         for xi, wx in zip(gp3, gw3):
             for eta, wy in zip(gp3, gw3):
                 N, dNx, dNy, detJ = element_geometry(ce, xi, eta)
@@ -120,16 +148,14 @@ def assemble_rhs(config: AnalysisConfig, mesh: MeshData, layers) -> np.ndarray:
                     load_shape = N - config.nonlocal_parameter * (d2Ndx2 + d2Ndy2)
                     Fe[local_w_dofs] += load_shape * pressure * dA
 
-                if has_environment:
+                if loads:
                     Bb, _ = b_matrices(N, dNx, dNy)
-                    if config.thermal_distribution == "uniform":
-                        spatial = 1.0
-                    Fe += (Bb.T @ env_resultants) * (spatial * dA)
+                    for distribution, resultants in loads:
+                        scale = 1.0 if distribution == "uniform" else spatial
+                        Fe += (Bb.T @ resultants) * (scale * dA)
         np.add.at(Fglob, edofs, Fe)
 
-    if vehicle_load and vehicle_load.nodal_loads:
-        for node_1based, f_val in vehicle_load.nodal_loads:
-            node_idx = int(node_1based) - 1
-            if 0 <= node_idx < coords.shape[0]:
-                Fglob[node_idx * DOF + W] += float(f_val)
+    if vehicle_load:
+        for node, force in vehicle_load.nodal_loads:
+            Fglob[(node - 1) * DOF + W] += force
     return Fglob

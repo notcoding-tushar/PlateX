@@ -3,8 +3,12 @@ import ArrowForward from "@mui/icons-material/ArrowForward";
 import type { Result } from "../api/client";
 import { Plot } from "../components/Plot";
 
-export function Landing({ result, openSolver, openIrc, openValidation }: {
+export function Landing({ result, busy, error, dirty, retry, openSolver, openIrc, openValidation }: {
   result: Result | null;
+  busy: boolean;
+  error: string;
+  dirty: boolean;
+  retry: () => void;
   openSolver: () => void;
   openIrc: () => void;
   openValidation: () => void;
@@ -21,8 +25,18 @@ export function Landing({ result, openSolver, openIrc, openValidation }: {
       </div>
       <div className="landingFigure">
         <div className="landingFigureHead"><span>Transverse displacement</span><span>HOSNT12 · Q8</span></div>
-        {result ? <Plot field={result.field} surface /> : <div className="landingFigureEmpty" role="status">Preparing the example analysis…</div>}
-        <p>Computed pavement response · vertical displacement exaggerated</p>
+        {result ? <Plot field={result.field} surface /> : <div className="landingFigureEmpty" role={error ? "alert" : "status"}>
+          {error && !busy ? <>
+            <strong>Preview unavailable</strong>
+            <span>{error}</span>
+            <Button variant="outlined" onClick={retry}>Retry analysis</Button>
+          </> : <span>Computing the pavement response…</span>}
+        </div>}
+        <p role="status">{busy && result ? "Computing an updated response" : error && result
+          ? "Last completed response · the latest analysis failed"
+          : dirty ? "Last completed response · inputs have changed"
+          : result ? "Computed pavement response · vertical displacement exaggerated"
+          : "The solver remains available while the preview loads"}</p>
       </div>
     </section>
     <section className="landingCapabilities">
@@ -34,7 +48,7 @@ export function Landing({ result, openSolver, openIrc, openValidation }: {
       </div>
     </section>
     <section className="landingAchievement">
-      <div><span className="landingKicker">The work behind PlateX</span><h2>Research-grade methods, brought into one workbench.</h2></div>
+      <div><span className="landingKicker">The work behind PlateX</span><h2>Pavement methods, brought into one workbench.</h2></div>
       <div><p>PlateX brings a higher-order finite-element formulation, layered-elastic analysis and IRC load preparation into an interactive environment. It turns detailed numerical models into results that can be inspected, compared and exported.</p>
         <p>The validation view makes comparisons visible, including cases outside the selected tolerance. Model choice, inputs and convergence remain part of the engineering assessment.</p>
         <Button variant="outlined" onClick={openValidation}>Explore the benchmark results</Button></div>

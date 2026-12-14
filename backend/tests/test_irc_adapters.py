@@ -22,7 +22,7 @@ def test_rigid_si_and_double_count_guard(base):
                                                     temperature_zone="IV"))
     assert result.config.foundation.Kw == 55e6
     assert result.config.E == 30e9
-    assert result.config.t_coeffs == (0, 21, 0)
+    assert result.config.t_coeffs == (0, -21, 0)
     assert result.config.thermal_distribution == "uniform"
     assert any("nonlinear" in n for n in result.modeling_notes)
     with pytest.raises(ValueError, match="double-count"):
@@ -70,8 +70,8 @@ def test_bridge_cases_and_api(base):
 def test_sweep_retains_clipped_load(base):
     placement = IRCPlacement(case="dual", a=4, b=4, x_m=0, y_m=2)
     result = adapters.solve_placements(base, [placement])
-    assert len(result) == 1
-    assert result[0].modeling_notes
+    assert len(result.results) == 1
+    assert result.results[0].modeling_notes
 
 
 def test_climate_options_and_day_night_api():

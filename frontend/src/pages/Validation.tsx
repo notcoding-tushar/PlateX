@@ -34,7 +34,7 @@ function H2StressStudy() {
   const errorPct = (value: number, reference: number) => fmt(100 * Math.abs((value - reference) / reference));
   return <section>
     <h3>H2 axial stress · mesh refinement</h3>
-    <p>At the centre of the top face, thermal expansion offsets most of the stress from the
+    <p>At the centre of the bottom face (+h/2), thermal expansion offsets most of the stress from the
       computed strain. The remaining axial stress is small, so its percentage error is sensitive
       to the mesh. Compare it with the centre deflection as the mesh gets finer.</p>
     <Button variant="outlined" onClick={run} disabled={busy}>

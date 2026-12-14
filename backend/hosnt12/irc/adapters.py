@@ -131,10 +131,20 @@ def _placement(req):
     return placed, keys, notes
 
 
+def _kerb(case):
+    if case in ("A", "B"):
+        return "6.A_B_clearances", "kerb_min_mm"
+    if case in ("70R_WHEELED", "70R_TRACKED"):
+        return "6.positioning", "70R_kerb_clearance_mm"
+    return None
+
+
 def preview_loads(req: IRCPlacement) -> IRCPreview:
     patches, keys, notes = _placement(req)
     contacts = [_contact(patch) for patch in patches]
+    kerb = _kerb(req.case)
     return IRCPreview(
+        kerb_clearance_m=irc.get(kerb[0]).data[kerb[1]] / 1000 if kerb else None,
         vehicle_load=VehicleLoad(patches=contacts),
         sources=[_citation(k) for k in keys],
         inside_plate=irc.check_patch_domain(patches, length_mm=req.a * 1000, width_mm=req.b * 1000),
@@ -157,12 +167,8 @@ def check(req: IRCPlacement) -> list[IRCCheck]:
             source=_citation(keys[0]),
         )
     ]
-    if mode == "bridge" and req.case in ("A", "B", "70R_WHEELED", "70R_TRACKED"):
-        key, field = (
-            ("6.A_B_clearances", "kerb_min_mm")
-            if req.case in ("A", "B")
-            else ("6.positioning", "70R_kerb_clearance_mm")
-        )
+    if kerb := _kerb(req.case):
+        key, field = kerb
         gap = irc.get(key).data[field]
         ok = irc.check_patch_domain(
             patches,
@@ -205,6 +211,13 @@ def check(req: IRCPlacement) -> list[IRCCheck]:
     return checks
 
 
+def rigid_base(**geometry) -> AnalysisConfig:
+    """Explicit PQC material from the IRC:58 provision for the slab workflow."""
+    material = irc.irc_material("PQC").to_SI()
+    return AnalysisConfig(**geometry, E=material["E_Pa"], nu=material["nu"],
+                          alpha=material["alpha_per_C"])
+
+
 def prepare_rigid(req: IRCRigidRequest) -> IRCPrepared:
     if req.support == "effective" and (req.explicit_dlc or req.base_config.material_mode == "laminate"):
         raise ValueError("Effective subbase k requires a single slab; explicit layers would double-count support.")
@@ -235,7 +248,7 @@ def prepare_rigid(req: IRCRigidRequest) -> IRCPrepared:
     if req.temperature_zone is not None:
         delta = irc.rigid_temperature_delta(req.temperature_zone, req.base_config.h * 1000,
                                            period=req.temperature_period, interpolate=req.interpolate)
-        data.update(t_coeffs=(0, delta, 0), thermal_distribution="uniform")
+        data.update(t_coeffs=(0, -delta, 0), thermal_distribution="uniform")
         sources.append(_citation("58.temperature"))
         notes.append("The through-depth linear profile is an approximation: IRC daytime profiles are nonlinear; night is approximately -0.5 times day. The table gives only the top-minus-bottom difference.")
     return IRCPrepared(config=AnalysisConfig.model_validate(data), sources=sources,
@@ -261,25 +274,25 @@ def prepare_flexible(req: IRCFlexibleRequest) -> IRCPrepared:
                                  bituminous_E_MPa=req.bituminous_E_MPa)
     heights = [layer.to_SI()["thickness_m"] or req.subgrade_thickness_m for layer in stack]
     h = sum(heights)
-    top = h / 2
+    top = -h / 2
     layers = []
     for layer, thickness in zip(stack, heights):
         mat = layer.to_SI()["material"]
         e, nu = mat["E_Pa"], mat["nu"]
         shear = e / (2 * (1 + nu))
-        layers.append(LayerProperty(h_bottom=top-thickness, h_top=top, E1=e, E2=e, E3=e,
+        layers.append(LayerProperty(h_bottom=top, h_top=top+thickness, E1=e, E2=e, E3=e,
                                     nu12=nu, nu23=nu, nu13=nu, G12=shear, G13=shear, G23=shear,
                                     alpha1=mat["alpha_per_C"] or 0, alpha2=mat["alpha_per_C"] or 0))
-        top -= thickness
+        top += thickness
     locations = irc.critical_locations(stack)
-    queries = [QueryPoint(label=f"{loc['layer']}: {loc['response']}", x_m=req.x_m, y_m=req.y_m,
-                          z_m=h/2-loc["depth_mm"]/1000,
+    queries = [QueryPoint(label=f"{loc['layer']} ({loc['side']})", x_m=req.x_m, y_m=req.y_m,
+                          z_m=-h/2+loc["depth_mm"]/1000,
                           layer_side="below" if loc["side"] == "just_inside_subgrade" else "above")
                for loc in locations]
     patches = irc.translate_patches(irc.flexible_standard_patches(ctb_fatigue=req.ctb_fatigue),
                                     dx_mm=req.x_m*1000, dy_mm=req.y_m*1000)
     data = req.base_config.model_dump()
-    data.update(h=h, material_mode="laminate", layers=[p.model_dump() for p in reversed(layers)],
+    data.update(h=h, material_mode="laminate", layers=[p.model_dump() for p in layers],
                 E=None, nu=None, q0=0, vehicle_load=VehicleLoad(patches=[_contact(p) for p in patches]).model_dump(),
                 query_points=[q.model_dump() for q in queries])
     notes = ["HOSNT12 enforces eps_z = 0 on a finite plate; it does not replace semi-infinite layered-elastic Burmister subgrade strain checks. The subgrade thickness is a user-selected finite approximation."]
@@ -296,21 +309,23 @@ def catalogue_options() -> CatalogueOptions:
 
 
 def solve_flexible_layered(req: LayeredElasticRequest) -> LayeredElasticResult:
-    profile = irc.catalogue_profile(req.category, req.cbr, req.traffic_msa)
-    stack = irc.catalogue_layers(req.category, req.cbr, req.traffic_msa,
-                                 bituminous_E_MPa=req.bituminous_E_MPa)
-    checks = irc.check_flexible_stack(stack, category=req.category)
-    layers = []
-    for row in stack:
-        si = row.to_SI()
-        layers.append(ElasticLayer(name=row.name, thickness_m=si["thickness_m"],
-                                   E_Pa=si["material"]["E_Pa"], nu=si["material"]["nu"]))
     if req.layers is not None:
         layers = req.layers
         if layers[-1].thickness_m is not None or any(layer.thickness_m is None for layer in layers[:-1]):
             raise ValueError("Only the final layer must be a half-space.")
         checks = []
         profile = {"description": "User-defined bonded layer stack"}
+        sources = [irc.get("37.standard_load").source, irc.get("37.analysis").source]
+    else:
+        profile = irc.catalogue_profile(req.category, req.cbr, req.traffic_msa)
+        stack = irc.catalogue_layers(req.category, req.cbr, req.traffic_msa,
+                                     bituminous_E_MPa=req.bituminous_E_MPa)
+        checks = irc.check_flexible_stack(stack, category=req.category)
+        layers = []
+        for row in stack:
+            si = row.to_SI()
+            layers.append(ElasticLayer(name=row.name, thickness_m=si["thickness_m"],
+                                       E_Pa=si["material"]["E_Pa"], nu=si["material"]["nu"]))
     standard = irc.flexible_standard_patches(ctb_fatigue=req.ctb_fatigue)
     ref = standard[0].to_SI()
     notes = ["Depth and displacement are positive down. Tensile stress and strain are positive.",
@@ -336,6 +351,10 @@ def solve_flexible_layered(req: LayeredElasticRequest) -> LayeredElasticResult:
         {"response": layer.name, "depth_mm": sum(item.thickness_m for item in layers[:i+1]) * 1000, "side": "above"}
         for i, layer in enumerate(layers[:-1])
     ]
+    if req.layers is not None:
+        locations.append({"response": f"{layers[-1].name} vertical strain",
+                          "depth_mm": sum(row.thickness_m for row in layers[:-1])*1000,
+                          "side": "just_inside_subgrade"})
     for loc in locations:
         for name, y in positions:
             targets.append(DepthPoint(label=f"{name} · {loc['response']}", x_m=0, y_m=y,
@@ -344,15 +363,16 @@ def solve_flexible_layered(req: LayeredElasticRequest) -> LayeredElasticResult:
     responses = solve_layered_elastic(layers, wheels, targets + req.points)
     if req.layers is None and layers[0].E_Pa < req.bituminous_E_MPa*1e6:
         notes.append(f"Catalogue cap applied. Effective bituminous modulus is {layers[0].E_Pa/1e6:g} MPa.")
-    sources = list(dict.fromkeys([profile.pop("source", irc.get("37.analysis").source), irc.get("37.standard_load").source,
-                                  irc.get("37.catalogue_scope").source,
-                                  irc.get("37.analysis").source, *(row.material.source for row in stack),
-                                  *(check.source for check in checks)]))
-    if profile.get("nonstructural_interface") and irc.get("37.crack_relief").source not in sources:
-        sources.append(irc.get("37.crack_relief").source)
-    for provision in irc.PROVISIONS.values():
-        if provision.source in sources and provision.notes and provision.notes not in notes:
-            notes.append(provision.notes)
+    if req.layers is None:
+        sources = list(dict.fromkeys([profile.pop("source", irc.get("37.analysis").source), irc.get("37.standard_load").source,
+                                      irc.get("37.catalogue_scope").source,
+                                      irc.get("37.analysis").source, *(row.material.source for row in stack),
+                                      *(check.source for check in checks)]))
+        if profile.get("nonstructural_interface") and irc.get("37.crack_relief").source not in sources:
+            sources.append(irc.get("37.crack_relief").source)
+        for provision in irc.PROVISIONS.values():
+            if provision.source in sources and provision.notes and provision.notes not in notes:
+                notes.append(provision.notes)
     return LayeredElasticResult(profile=profile, layers=layers, patches=wheels, pressure_Pa=wheels[0].pressure_Pa,
                                 critical=responses[:len(targets)], points=responses[len(targets):],
                                 checks=[IRCCheck.model_validate(c, from_attributes=True) for c in checks],
@@ -363,14 +383,12 @@ def solve_flexible_layered(req: LayeredElasticRequest) -> LayeredElasticResult:
 def compliance(req: IRCComplianceRequest) -> IRCComplianceResult:
     functions = {"pqc": irc.check_pqc, "dlc": irc.check_dlc, "wbm": irc.check_wbm,
                  "dowel": irc.check_dowel, "grading": irc.check_grading}
-    args = dict(req.arguments)
-    if req.kind == "tie_bars":
-        return IRCComplianceResult(options=list(irc.tie_bar_options(**args)), sources=[_citation("15.tie_bars")])
-    if req.kind == "grading" and "measured_percent_passing" in args:
-        args["measured_percent_passing"] = {float(k): v for k, v in args["measured_percent_passing"].items()}
+    args = req.arguments.model_dump()
     try:
+        if req.kind == "tie_bars":
+            return IRCComplianceResult(options=list(irc.tie_bar_options(**args)), sources=[_citation("15.tie_bars")])
         checks = functions[req.kind](**args)
-    except TypeError as exc:
+    except (TypeError, KeyError) as exc:
         raise ValueError(str(exc)) from exc
     return IRCComplianceResult(checks=[IRCCheck.model_validate(c, from_attributes=True) for c in checks])
 
@@ -386,7 +404,7 @@ def solve_placements(base_config, placements):
         raise ValueError("All placement dimensions must match the analysis plate.")
     previews = [preview_loads(p) for p in placements]
     results = solve_sweep(base_config, [p.vehicle_load for p in previews], include_field=True)
-    for result, preview in zip(results, previews):
+    for result, preview in zip(results.results, previews):
         result.modeling_notes.extend(preview.notes)
         result.sources.extend(preview.sources)
     return results

@@ -116,7 +116,7 @@ def _homogeneous(r, z, a, layer):
             ]
         )
 
-    integral, _, info = quad_vec(ray, 0, angle, epsabs=1e-13, epsrel=1e-10, full_output=True)
+    integral, _, info = quad_vec(ray, 0, angle, limit=256, epsabs=1e-13, epsrel=1e-10, full_output=True)
     if not info.success:
         raise ValueError("Direct disk quadrature did not converge at the requested point.")
     integral /= math.pi
@@ -136,7 +136,18 @@ def _homogeneous(r, z, a, layer):
     )
 
 
-def _disk_response(layers, index, local_z, z, r, a):
+class _IntegrationBudget:
+    """Per solve, charge every adaptive panel by the cubic cost of its dense systems."""
+    def __init__(self):
+        self.remaining = 1_500_000_000
+
+    def charge(self, systems, layers):
+        self.remaining -= systems * max(10, 4 * layers - 2)**3
+        if self.remaining < 0:
+            raise ValueError("Hankel work limit exceeded. Reduce offsets, layers or point count.")
+
+
+def _disk_response(layers, index, local_z, z, r, a, budget):
     layer = layers[index]
     if len(layers) == 1:
         return _homogeneous(r, z, a, layer)
@@ -151,12 +162,15 @@ def _disk_response(layers, index, local_z, z, r, a):
         limit = cut / decay_depth
         # Resolve long-wave interface effects and the fastest Bessel oscillation.
         width = 2 * math.pi / (a + r)
-        if limit / width > 6000:
+        if not math.isfinite(limit) or width <= 0 or limit / width > 512:
             raise ValueError("Requested offset exceeds the resolved Hankel integration range.")
         edges = [0.0]
         while edges[-1] < limit:
             step = min(width, max(0.05 / stack_depth, edges[-1]))
+            if len(edges) > 512 or step <= 0:
+                raise ValueError("Too many Hankel panels for this stack and offset.")
             edges.append(min(limit, edges[-1] + step))
+        budget.charge(order * (len(edges) - 1), len(layers))
         edges = np.asarray(edges)
         nodes, weights = roots_legendre(order)
         total = np.zeros(5)
@@ -211,6 +225,7 @@ def solve_layered_elastic(
         raise ValueError("Supply one or two circular wheel loads.")
     boundaries = np.cumsum([layer.thickness_m for layer in layers[:-1]])
     centre = np.mean([[p.x_m, p.y_m] for p in patches], axis=0)
+    budget = _IntegrationBudget()
     cache = {}
     results = []
     for point in points:
@@ -224,13 +239,13 @@ def solve_layered_elastic(
         layer = layers[index]
         pos = np.array([point.x_m, point.y_m])
         angle = math.atan2(point.y_m - centre[1], point.x_m - centre[0])
-        w = zz = rr = tt = rz = rt = 0.0
+        w = zz = rr = tt = rz = tz = rt = 0.0
         for patch in patches:
             dx, dy = pos - [patch.x_m, patch.y_m]
             r = math.hypot(dx, dy)
             key = index, z, r, patch.radius_m
             if key not in cache:
-                cache[key] = _disk_response(layers, index, local_z, z, r, patch.radius_m)
+                cache[key] = _disk_response(layers, index, local_z, z, r, patch.radius_m, budget)
             disp, vertical, radial, hoop, shear = patch.pressure_Pa * cache[key]
             delta = math.atan2(dy, dx) - angle
             c, s = math.cos(delta), math.sin(delta)
@@ -240,6 +255,7 @@ def solve_layered_elastic(
             tt += radial * s * s + hoop * c * c
             rt += (radial - hoop) * s * c
             rz += shear * c
+            tz += shear * s
         e, nu = layer.E_Pa, layer.nu
         principal = 0.5 * (rr + tt) + math.hypot(0.5 * (rr - tt), rt)
         results.append(
@@ -251,6 +267,8 @@ def solve_layered_elastic(
                 sigma_r_Pa=rr,
                 sigma_theta_Pa=tt,
                 tau_rz_Pa=rz,
+                tau_theta_z_Pa=tz,
+                tau_total_z_Pa=math.hypot(rz, tz),
                 eps_z=(zz - nu * (rr + tt)) / e,
                 eps_r=(rr - nu * (tt + zz)) / e,
                 eps_theta=(tt - nu * (rr + zz)) / e,

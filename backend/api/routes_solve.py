@@ -4,6 +4,7 @@ from hosnt12.schemas import (
     AnalysisConfig,
     AnalysisResult,
     SweepRequest,
+    SweepResponse,
 )
 from hosnt12.solver import solve_hosnt12, solve_sweep
 
@@ -16,6 +17,6 @@ def solve(config: AnalysisConfig) -> AnalysisResult:
 
 
 @router.post("/solve-sweep")
-def sweep(body: SweepRequest) -> list[AnalysisResult]:
+def sweep(body: SweepRequest) -> SweepResponse:
     return solve_sweep(body.base_config, body.load_cases, include_field=True)
 

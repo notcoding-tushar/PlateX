@@ -14,8 +14,10 @@ build/
 *.png
 *.csv
 !backend/tests/fixtures/*.csv
+/MTP report/
 
 # Frontend (Phase 3+)
+/node_modules/
 frontend/node_modules/
 frontend/dist/
 frontend/.env.local
@@ -25,6 +27,7 @@ frontend/.env.local
 .idea/
 .DS_Store
 Thumbs.db
+desktop.ini
 
 # External software & reverse-engineering workspace (local only)
 /external_tools/
